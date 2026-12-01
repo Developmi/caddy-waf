@@ -195,16 +195,11 @@ install_golangci() {
 install_trivy() {
     [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/trivy"
 
-    # Check if host already has a functional trivy
-    if command -v trivy >/dev/null 2>&1; then
-        echo "Using host trivy ($(trivy --version 2>/dev/null | head -1))..."
+    # Never reuse a host binary: tools/bin/trivy is always the pinned, verified
+    # artifact. A symlink or a binary at another version is replaced.
+    if [[ -L "$BIN/trivy" ]]; then
         rm -f "$BIN/trivy"
-        ln -sf "$(command -v trivy)" "$BIN/trivy"
-        return
-    fi
-
-    # If host trivy is absent and $BIN/trivy exists, check its version
-    if [[ -e "$BIN/trivy" || -L "$BIN/trivy" ]]; then
+    elif [[ -x "$BIN/trivy" ]]; then
         local current_version
         current_version="$("$BIN/trivy" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "")"
         if [[ "$current_version" == "$TRIVY_VERSION" ]]; then

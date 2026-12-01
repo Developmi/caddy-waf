@@ -1,14 +1,25 @@
 # Git & CI
 .git
+**/.git
 .gitignore
 .github/
 .DS_Store
 Thumbs.db
 
-# Local env files (keep example)
-.env
-.env.*
-!.env.example
+# Secrets, environment & credentials (any depth; keep examples)
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
+**/id_dsa*
+**/*.tfstate*
+**/cosign.key
 
 # Documentation & large artifacts
 README.md
@@ -46,12 +57,16 @@ build/
 .idea/
 
 # Supply chain artifacts (should never be in image builds)
-cosign.key
 *.attestation
 sbom.*.json
 
-# AI Agent artifacts
+# AI agent and code-intelligence artifacts
 .atl*
+graphify-out/
+.codegraph/
+
+# Tests (never part of the image)
+tests/
 
 # Dev tooling
 tools/

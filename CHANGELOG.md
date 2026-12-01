@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/)
 
+## [Unreleased]
+
+### Security
+
+- **Release gate hardening**: the publish job now pushes the multi-arch image by digest only (no tag), Trivy-gates that exact digest (CRITICAL/HIGH, both platforms), generates the SBOM, signs and attests it, runs `cosign verify` / `verify-attestation` bound to this workflow's identity and the GitHub OIDC issuer, and only then applies the release tag with `docker buildx imagetools create`. A failure before the tag leaves an untagged digest in GHCR (unreachable by tag, accepted); the rollback step only fires once the tag exists.
+- **Host-independent Trivy**: `tools/install.sh` no longer symlinks a host `trivy`; `tools/bin/trivy` is always the pinned, checksum-verified binary. `make doctor` now fails on any symlink in `tools/bin/` and when Trivy differs from the pin.
+- **Trivy exceptions**: legacy `.trivyignore` migrated to `.trivyignore.yaml` (justification, owner, upstream URL, `expired_at` 2027-02-28); CI and `make test-security` pass `--ignorefile .trivyignore.yaml`. `TRIVY_EXCEPTION_MAX_DAYS` is 90.
+- **`.dockerignore`**: secrets (`.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, SSH keys, `*.tfstate*`) now match at any depth; `tests/`, `graphify-out/` and `.codegraph/` are excluded from the build context.
+
+### Changed
+
+- **Digest-matched rollback**: the publish rollback deletes only the package version whose digest equals the run's pushed digest (paginated lookup), never a version matched by tag alone, so a failed re-run cannot remove a good release.
+- **Single Trivy scan per architecture** in the `scan` job: one JSON report per platform, the SARIF is derived with `trivy convert` and the gate runs from the same JSON (same severities and flags as before). Trivy in CI bumped to v0.76.2 to match `tools/versions.mk`.
+- **New Make targets**: `check`, `check-exceptions`, `check-dockerignore` and `release-ready` (`make release-ready IMAGE=<ref>`); `test-security` accepts `IMAGE=` and depends on `check-exceptions`.
+
 ## [3.7.1] - 2026-11-28
 
 ### Changed

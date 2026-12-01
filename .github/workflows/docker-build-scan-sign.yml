@@ -73,45 +73,42 @@ jobs:
       - name: Install Trivy
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
-          version: v0.76.1
+          version: v0.76.2
           cache: true
 
-      - name: Generate Trivy SARIF reports (amd64 + arm64)
-        continue-on-error: true
+      # One Trivy scan per architecture. The JSON report is the single source
+      # of truth: the SARIF and the gate below are both derived from it.
+      - name: Scan with Trivy (JSON report, amd64 + arm64)
         run: |
           trivy image \
             --scanners vuln \
             --severity CRITICAL,HIGH \
             --ignore-unfixed \
+            --ignorefile .trivyignore.yaml \
             --skip-version-check \
-            --format sarif \
-            --output trivy-results.sarif \
+            --format json \
+            --output trivy-results.json \
             "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-scan"
           trivy image \
             --scanners vuln \
             --severity CRITICAL,HIGH \
             --ignore-unfixed \
+            --ignorefile .trivyignore.yaml \
             --skip-version-check \
-            --format sarif \
-            --output trivy-results-arm64.sarif \
+            --format json \
+            --output trivy-results-arm64.json \
             "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-scan-arm64"
 
-      - name: Scan with Trivy (gate — fail on CRITICAL/HIGH, both architectures)
+      - name: Derive Trivy SARIF reports from the JSON (no re-scan)
+        continue-on-error: true
         run: |
-          trivy image \
-            --scanners vuln \
-            --severity CRITICAL,HIGH \
-            --ignore-unfixed \
-            --skip-version-check \
-            --exit-code 1 \
-            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-scan"
-          trivy image \
-            --scanners vuln \
-            --severity CRITICAL,HIGH \
-            --ignore-unfixed \
-            --skip-version-check \
-            --exit-code 1 \
-            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-scan-arm64"
+          trivy convert --format sarif --output trivy-results.sarif trivy-results.json
+          trivy convert --format sarif --output trivy-results-arm64.sarif trivy-results-arm64.json
+
+      - name: Gate on Trivy JSON (fail on CRITICAL/HIGH, both architectures)
+        run: |
+          trivy convert --format table --exit-code 1 trivy-results.json
+          trivy convert --format table --exit-code 1 trivy-results-arm64.json
 
       # Hand the SARIF reports to the tag-only publish job, which carries the
       # security-events: write permission needed for Code Scanning upload.
@@ -210,24 +207,51 @@ jobs:
           name: trivy-sarif
           path: trivy-sarif
 
-      - name: Build and push multi-arch (tag releases only)
+      # The release tag must never point to an unscanned, unsigned or
+      # unverified digest. Order: push by digest only (no tag) -> Trivy gate on
+      # that exact digest -> SBOM -> sign + attest -> cosign verify -> only then
+      # apply the tag. A failure before the tag leaves an untagged digest in
+      # GHCR: it is unreachable by tag, so it is accepted and not rolled back.
+      - name: Build and push multi-arch by digest (no tag)
         id: build-push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+          cache: true
+
+      # Gate on the pushed digest itself, per published platform.
+      - name: Scan pushed digest with Trivy (gate — CRITICAL/HIGH, both architectures)
+        env:
+          DIGEST: ${{ steps.build-push.outputs.digest }}
+        run: |
+          IMAGE="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          for platform in linux/amd64 linux/arm64; do
+            trivy image \
+              --platform "${platform}" \
+              --scanners vuln \
+              --severity CRITICAL,HIGH \
+              --ignore-unfixed \
+              --ignorefile .trivyignore.yaml \
+              --skip-version-check \
+              --exit-code 1 \
+              "${IMAGE}"
+          done
+
       - name: Generate SBOM (CycloneDX JSON)
         id: sbom
-        if: steps.build-push.outputs.digest != ''
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
-          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build-push.outputs.digest }}
           format: cyclonedx-json
           output-file: sbom.cdx.json
           upload-release-assets: false
@@ -236,51 +260,82 @@ jobs:
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
       - name: Sign image by digest (keyless OIDC)
-        if: steps.build-push.outputs.digest != ''
         env:
           DIGEST: ${{ steps.build-push.outputs.digest }}
-          REGISTRY: ${{ env.REGISTRY }}
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
         run: |
-          IMAGE="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
-          cosign sign --yes "${IMAGE}"
+          cosign sign --yes "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
 
       - name: Attach SBOM attestation by digest
-        if: steps.build-push.outputs.digest != ''
         env:
           DIGEST: ${{ steps.build-push.outputs.digest }}
-          REGISTRY: ${{ env.REGISTRY }}
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
         run: |
-          IMAGE="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
-          cosign attest --type cyclonedx --predicate sbom.cdx.json --yes "${IMAGE}"
+          cosign attest --type cyclonedx --predicate sbom.cdx.json --yes "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
 
       - name: Attest build provenance (SLSA)
-        if: steps.build-push.outputs.digest != ''
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.build-push.outputs.digest }}
           push-to-registry: true
 
-      # Rollback: if signing/attestation/SBOM fails after publish, remove the
-      # published version so a broken tag is never left unsigned. Placed before
-      # the best-effort SARIF uploads so their failures cannot trigger it.
-      - name: Rollback tag if post-push steps failed
-        if: failure() && steps.build-push.outputs.digest != ''
+      # Identity is bound to this workflow at this tag ref; any other signer
+      # (another repo, workflow or ref) fails verification.
+      - name: Verify signature and SBOM attestation (cosign verify)
         env:
-          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.build-push.outputs.digest }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          IMAGE="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          cosign verify \
+            --certificate-identity "https://github.com/${WORKFLOW_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "${IMAGE}" > /dev/null
+          cosign verify-attestation \
+            --type cyclonedx \
+            --certificate-identity "https://github.com/${WORKFLOW_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "${IMAGE}" > /dev/null
+
+      # Only now does the release tag come into existence, pointing at the
+      # scanned, signed and verified digest.
+      - name: Apply release tag to the verified digest
+        id: tag
+        env:
+          DIGEST: ${{ steps.build-push.outputs.digest }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          PACKAGE="orgs/${{ github.repository_owner }}/packages/container/caddy-waf"
-          VERSION_ID="$(gh api "${PACKAGE}/versions" \
-            | jq -r --arg ref "$REF_NAME" '.[] | select(.metadata.container.tags[]? == $ref) | .id' \
+          docker buildx imagetools create \
+            --tag "${REGISTRY}/${IMAGE_NAME}:${REF_NAME}" \
+            "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          TAGGED="$(docker buildx imagetools inspect "${REGISTRY}/${IMAGE_NAME}:${REF_NAME}" --format '{{.Manifest.Digest}}')"
+          if [ "${TAGGED}" != "${DIGEST}" ]; then
+            echo "::error::Tag ${REF_NAME} resolves to ${TAGGED}, expected ${DIGEST}"
+            exit 1
+          fi
+
+      # Rollback: only reachable once the tag step ran (earlier failures leave
+      # just an untagged digest). Deletes ONLY the package version whose digest
+      # equals this run's digest, never a version matched by tag alone, so a
+      # failed re-run can never delete a previously released good version.
+      # Placed before the best-effort SARIF uploads so their failures cannot
+      # trigger it.
+      - name: Rollback this run's digest if the tag step failed
+        if: failure() && steps.tag.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.build-push.outputs.digest }}
+          OWNER: ${{ github.repository_owner }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          PACKAGE="orgs/${OWNER}/packages/container/caddy-waf"
+          VERSION_ID="$(gh api --paginate "${PACKAGE}/versions?per_page=100" \
+            | jq -r --arg digest "$DIGEST" '.[] | select(.name == $digest) | .id' \
             | head -1)"
           if [ -n "$VERSION_ID" ]; then
             gh api -X DELETE "${PACKAGE}/versions/${VERSION_ID}" \
               -H "Accept: application/vnd.github+json"
           else
-            echo "::notice::Rollback skipped: no published version found for tag ${REF_NAME}"
+            echo "::notice::Rollback skipped: no package version with digest ${DIGEST} (tag ${REF_NAME})"
           fi
 
       - name: Upload Trivy SARIF (amd64)
@@ -303,6 +358,7 @@ jobs:
         if: success()
         env:
           REF_NAME: ${{ github.ref_name }}
+          DIGEST: ${{ steps.build-push.outputs.digest }}
           REGISTRY: ${{ env.REGISTRY }}
           IMAGE_NAME: ${{ env.IMAGE_NAME }}
         run: |
@@ -313,6 +369,7 @@ jobs:
             echo "**Version:** \`${REF_NAME}\`"
             echo "**Image:** \`${REGISTRY}/${IMAGE_NAME}:${REF_NAME}\`"
             echo "**Platforms:** \`linux/amd64\`, \`linux/arm64\`"
+            echo "**Digest:** \`${DIGEST}\`"
             echo ""
             echo "### 🐳 Pull Command"
             echo "\`\`\`bash"

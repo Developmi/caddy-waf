@@ -1,0 +1,15 @@
+# Trivy ignore file (accepted risk) - caddy-waf.
+# Validated by `make check-exceptions`; consumed with `--ignorefile .trivyignore.yaml`.
+# Each entry needs: id, a statement with Justification:, Owner: and an upstream URL,
+# and expired_at (YYYY-MM-DD) within TRIVY_EXCEPTION_MAX_DAYS of today.
+vulnerabilities:
+  - id: CVE-2026-116587
+    statement: |
+      Justification: Go JOSE (HIGH) DoS when parsing JWKs with RSA keys. Upstream
+      released v4.1.6+ (v4.1.9 applied via --replace in the Dockerfile), but v3 has no
+      patched release (first_patched_version is null). Pinned transitively via
+      smallstep/crypto in the Caddy PKI. Untrusted JWKs are not parsed in standard WAF
+      operation.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://github.com/go-jose/go-jose/security/advisories
+    expired_at: 2027-02-28
