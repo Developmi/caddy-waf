@@ -1,6 +1,6 @@
 # OWASP CRS Tuning Guide for Caddy with Coraza WAF
 
-A practical guide to configuring, tuning, and operating the OWASP Core Rule Set (CRS) v4.30.0 with Coraza WAF on Caddy.
+A practical guide to configuring, tuning, and operating the OWASP Core Rule Set (CRS) v4.31.0 with Coraza WAF v3.8.1 on Caddy.
 
 ---
 
@@ -12,7 +12,7 @@ CRS 4.x organizes rules into **four paranoia levels (PL1–PL4)**. Each level ad
 |-------|---------|----------------|----------|
 | **PL1** (default) | Core rules, safe for most sites | Minimal | Public-facing sites, APIs, blogs |
 | **PL2** | Real user data protection | Moderate | E-commerce, SaaS platforms |
-| **PL3** | Banking-grade security | High | Financial, health, sensitive data |
+| **PL3** | Additional rules for sensitive data | High | Financial, health, sensitive data |
 | **PL4** | Maximum paranoia | Very high | Defense-in-depth, compliance mandates |
 
 ### Blocking vs. Executing Paranoia Level
@@ -218,9 +218,8 @@ directives `
 
 ### Notes
 
-- **PL1** adds negligible overhead. Going from PL1 → PL2 roughly doubles rule processing.
-- **PL3–PL4** can add 3–5× more rules. Only enable if your security requirements justify it.
-- The `coraza.conf-recommended` shipped with v3.7.0 already includes optimized defaults. Mounting a custom `coraza.conf` is unnecessary unless you need non-standard tuning.
+- Each higher paranoia level loads additional CRS rules, so rule-processing cost grows with the level. Measure on your own traffic before raising it, and only enable PL3–PL4 if your security requirements justify it.
+- The image ships the `coraza.conf-recommended` from Coraza v3.8.1 (SHA256-verified at build time). Mounting a custom `coraza.conf` is unnecessary unless you need non-standard tuning.
 
 ---
 
@@ -296,8 +295,8 @@ Add an init container or sidecar that downloads and verifies the rules:
 #!/bin/sh
 set -euo pipefail
 
-CRS_VERSION="v4.30.0"
-CRS_SHA256="a4bb3688ef6205b64471a9ccbf0d7b024eb8edf39b97c6f6c0006e7a948f8550"
+CRS_VERSION="v4.31.0"
+CRS_SHA256="ee97340420db67e0c090240dd1ece46a1e0636e959c0d4747491c971538da886"
 
 wget -q -O /tmp/coreruleset.tar.gz \
   "https://github.com/coreruleset/coreruleset/archive/refs/tags/${CRS_VERSION}.tar.gz"
@@ -358,4 +357,4 @@ coraza_waf {
 - [Coraza WAF Configuration](https://coraza.io/docs/)
 - [Coraza with Caddy](https://github.com/corazawaf/coraza-caddy)
 - [CRS Releases & Checksums](https://github.com/coreruleset/coreruleset/releases)
-- [Coraza conf-recommended (v3.7.0)](https://github.com/corazawaf/coraza/blob/v3.7.0/coraza.conf-recommended)
+- [Coraza conf-recommended (v3.8.1)](https://github.com/corazawaf/coraza/blob/v3.8.1/coraza.conf-recommended)

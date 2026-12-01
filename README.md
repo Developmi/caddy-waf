@@ -4,18 +4,16 @@
 
 # Caddy WAF | Developmi
 
-_Hardened Caddy web server distribution with Coraza WAF and OWASP CRS v4 - tested with 122 integration cases, signed supply chain (Cosign/SLSA), and safe DetectionOnly staged rollout._
+_Caddy distribution with the Coraza WAF engine and OWASP CRS v4.31.0 for operators who place a web application behind a reverse proxy. It ships in DetectionOnly mode, has 122 integration test cases, and publishes Cosign-signed images._
 
-[![Version](https://img.shields.io/github/v/tag/Developmi/caddy-waf?style=for-the-badge&label=Version)](https://github.com/Developmi/caddy-waf/tags)
-[![Tech](https://img.shields.io/badge/Caddy_v2.11.9_|_Coraza_v2.6.2-green?style=for-the-badge&logo=caddy&logoColor=white)](https://caddyserver.com)
-[![Docker](https://img.shields.io/badge/Docker_|_READY-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/Developmi/caddy-waf/pkgs/container/caddy-waf)
-[![CI](https://img.shields.io/github/actions/workflow/status/Developmi/caddy-waf/test-waf.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Developmi/caddy-waf/actions/workflows/test-waf.yml)
-[![Supply Chain](https://img.shields.io/badge/Supply_Chain-Cosign_|_Trivy-4A90D9?style=for-the-badge)](https://github.com/Developmi/caddy-waf/actions)
-[![Status](https://img.shields.io/badge/Status-Production_Active-brightgreen?style=for-the-badge)](https://github.com/Developmi/caddy-waf/pkgs/container/caddy-waf)
+[![Version](https://img.shields.io/github/v/tag/Developmi/caddy-waf?sort=semver&style=for-the-badge&label=Version)](https://github.com/Developmi/caddy-waf/tags)
+[![Caddy](https://img.shields.io/badge/Caddy-2.11.9-1F88C0?style=for-the-badge&logo=caddy&logoColor=white)](https://caddyserver.com)
 [![License](https://img.shields.io/github/license/Developmi/caddy-waf?style=for-the-badge)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-Production_Active-brightgreen?style=for-the-badge)](https://github.com/Developmi/caddy-waf/pkgs/container/caddy-waf)
+[![CI](https://img.shields.io/github/actions/workflow/status/Developmi/caddy-waf/test.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/Developmi/caddy-waf/actions/workflows/test.yml)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/Developmi/caddy-waf/pkgs/container/caddy-waf)
+[![Supply Chain](https://img.shields.io/badge/Supply_Chain-Cosign_|_Trivy-4A90D9?style=for-the-badge)](https://github.com/Developmi/caddy-waf/actions)
 [![OpenSSF Best Practices](https://img.shields.io/cii/level/15124?style=for-the-badge&label=OPENSSF%20BEST%20PRACTICES)](https://www.bestpractices.dev/projects/15124)
-
-> Curated by [Miguel Lozano](https://developmi.com) • [GitHub](https://github.com/developmi) • [Container Registry](https://github.com/developmi/caddy-waf/pkgs/container/caddy-waf)
 
 </div>
 
@@ -24,82 +22,92 @@ _Hardened Caddy web server distribution with Coraza WAF and OWASP CRS v4 - teste
 ## Table of contents
 
 - [Overview](#-overview)
-- [Quick Start](#-quick-start)
+- [Quick start](#-quick-start)
 - [Architecture](#-architecture)
-- [Configuration Guide](#-configuration-guide)
-- [Docker Deployment](#-docker-deployment)
-- [Testing & Validation](#-testing--validation)
-- [Monitoring & Observability](#-monitoring--observability)
-- [Operations Documentation](#-operations-documentation)
+- [Threat model](#-threat-model)
+- [Rules](#-rules)
+- [Tuning](#-tuning)
+- [Verification](#-verification)
+- [Docker deployment](#-docker-deployment)
+- [Configuration](#-configuration)
+- [Tests](#-tests)
 - [Security](#-security)
 - [Changelog](#-changelog)
 - [Contributing](#-contributing)
+- [Acknowledgments](#-acknowledgments)
 - [License](#-license)
-- [Contact & Support](#-contact--support)
+- [Contact & support](#-contact--support)
 
 ---
 
 ## 🎯 Overview
 
-**Problem:** Deploying a web application firewall typically requires weeks of tuning, dedicated appliances, and specialized security expertise. Most WAF solutions block legitimate traffic on day one, disrupting your users and forcing you to disable protections you just deployed.
+**Problem:** A web application firewall in blocking mode rejects legitimate requests (false positives) until its rules are tuned to the application's own traffic. Enabling it directly on production traffic therefore risks disrupting users.
 
-**This project solves that.** It packages Caddy - the web server with automatic TLS - with Coraza WAF and the OWASP Core Rule Set into a single hardened container. The WAF defaults to **DetectionOnly mode**, giving you a safe observation window before enforcement. It comes preconfigured with OWASP CRS v4.31.0 covering SQL injection, XSS, command injection, and OWASP Top 10 vectors across 14 rule families - allowing you to baseline legitimate application traffic and tune exclusions during observation before enforcing active blocking.
+**Approach:** This project packages Caddy (automatic TLS) with the Coraza WAF engine and the OWASP Core Rule Set into a single hardened container. The WAF defaults to **DetectionOnly mode**: matches are logged, not blocked, so you can baseline legitimate traffic and tune exclusions during an observation window before enforcing. The image ships OWASP CRS v4.31.0, which covers SQL injection, XSS, command injection, and other OWASP Top 10 vectors across 14 rule families.
 
-Starting from v3.0.0, the image ships with an updated Caddy core (currently 2.11.9, see the Dockerfile), official upstream rate limiting and DNS plugins, and native security header support - giving the project full control over maintenance cadence, security patches, and feature development.
+Since v3.0.0 the image is built with xcaddy on a current Caddy core (2.11.9, see the [Dockerfile](./Dockerfile)), with the upstream rate limiting and Cloudflare DNS plugins and Caddy's native security headers, so this project pins and patches the Caddy core, plugins and Go toolchain itself.
 
 > [!NOTE]
-> **Independent Distribution:** This repository (`developmi/caddy-waf`) is an independent open-source distribution engineered around OWASP Coraza WAF, OWASP CRS v4, and automated container hardening. It is unaffiliated with and distinct from other community projects with similar naming (such as `fabriziosalmi/caddy-waf`).
+> **Independent distribution:** This repository (`Developmi/caddy-waf`) is an independent open-source distribution built around OWASP Coraza WAF, OWASP CRS v4, and automated container hardening. It is unaffiliated with and distinct from other community projects with similar naming (such as `fabriziosalmi/caddy-waf`).
 
 ### ✨ Features
 
-#### 🔒 Security First
-- **Non-root execution**: Runs as `caddy` user (UID 1337) - no root privileges
-- **Supply chain security**: Pinned versions, SHA256 verification of OWASP CRS rules, Cosign-signed images, SBOM attestations
-- **Multi-stage builds**: Builder stage separated from the runtime image; only the compiled binary and configuration are copied
-- **Health monitoring**: Process verification healthcheck at both image and compose level
+#### 🔒 Security
+- **Non-root execution**: Runs as the `caddy` user (UID 1337)
+- **Supply chain**: Pinned versions, SHA256 verification of the OWASP CRS tarball and `coraza.conf`, Cosign-signed images, SBOM attestations
+- **Multi-stage builds**: The builder stage is separated from the runtime image; only the compiled binary and configuration are copied
+- **Health monitoring**: Process-verification healthcheck at both image and compose level
 - **Structured logging**: JSON logs for SIEM integration
 
-#### 🛡️ WAF Capabilities
+#### 🛡️ WAF capabilities
 - **Coraza WAF v3.8.1 (via coraza-caddy v2.6.2)**: Web application firewall engine (Go)
 - **OWASP CRS v4.31.0**: Core Rule Set covering SQLi, XSS, RCE, and protocol violations across 14 rule families
-- **DetectionOnly by default**: Mitigates false-positive operational risk during initial rollout
-- **Audit logging**: JSON audit logs to stdout for easy monitoring
-- **Rate limiting**: Built-in and active rate limiting via `mholt/caddy-ratelimit` with reusable snippet and burst test verification
-- **Security headers & CSP**: Automated security header injection (HSTS, nosniff, DENY, Permissions-Policy, and Content Security Policy)
+- **DetectionOnly by default**: CRS matches are logged and not blocked during the initial rollout, which limits false-positive impact
+- **Audit logging**: JSON audit logs written to stdout
+- **Rate limiting**: Active rate limiting via `mholt/caddy-ratelimit` with a reusable snippet, verified by a burst test
+- **Security headers and CSP**: Header injection through Caddy's native `header` directive (HSTS, nosniff, DENY, Permissions-Policy, Content Security Policy)
 
 #### 🚀 Deployment
 - **Alpine base**: Official `caddy` Alpine image pinned by digest
-- **TLS by default**: Automatic Let's Encrypt integration
-- **Multi-architecture**: Supports linux/amd64 and linux/arm64
+- **TLS**: Automatic Let's Encrypt certificates
+- **Multi-architecture**: linux/amd64 and linux/arm64
 - **Container runtimes**: Docker Compose and standalone Docker today; Kubernetes manifests are planned (see [ROADMAP.md](ROADMAP.md))
-- **Bare-metal ready**: Systemd service file included for non-containerized deployments
+- **Bare metal**: A systemd service file is included for non-containerized deployments
 
 ---
 
-## ⚡ Quick Start
+## ⚡ Quick start
 
 ### Prerequisites
 
 - Docker 24.x+ and Docker Compose v2.x+
+- `make` and [`uv`](https://docs.astral.sh/uv/), only for the `make` targets (`make tools` installs the pinned test tools)
 
-### 1. Pull the Image
+### One command
+
 ```bash
-docker pull ghcr.io/developmi/caddy-waf:v3.7.1
+make test   # 122 WAF integration tests + bare-boot + kernel asserts (no lint, no Trivy)
 ```
 
-### 2. Create Environment File
+### Step by step
+
 ```bash
+# 1. Pull the image
+docker pull ghcr.io/developmi/caddy-waf:v3.7.2
+
+# 2. Create the environment file (edit domain, backend and image values)
 cp .env.example .env
-# Edit .env with your domain/backend/image values
-```
 
-### 3. Create Runtime Caddyfile From Template
-```bash
+# 3. Create the runtime Caddyfile from the template (edit domain and upstreams)
 cp Caddyfile.example Caddyfile
-# Edit Caddyfile for your domain and upstreams
+
+# 4. Start the stack
+docker compose up -d
 ```
 
-### 4. Build Your Custom Image (Recommended for your own distribution)
+To build your own distribution instead of pulling the published image:
+
 ```bash
 docker build -t your-registry/your-caddy-waf:custom \
   --build-arg CORAZA_CADDY_REF=v2.6.2 \
@@ -110,7 +118,8 @@ docker build -t your-registry/your-caddy-waf:custom \
 
 Then set `CADDY_WAF_IMAGE=your-registry/your-caddy-waf:custom` in `.env`.
 
-### 5. Basic Caddyfile Configuration
+Minimal Caddyfile:
+
 ```caddyfile
 {
     order coraza_waf first
@@ -121,35 +130,48 @@ yourdomain.com {
 }
 ```
 
-### 6. Start the Container
-```bash
-docker compose up -d
-```
-
 ---
 
 ## 🏗️ Architecture
 
-```
+```text
 caddy-waf/
-├── assets/                   # Brand assets (logo)
+├── assets/
+│   └── caddy-waf.png            # Logo
 ├── deploy/
-│   └── systemd/              # Systemd service unit for bare-metal
-├── docs/                     # Operations docs (deployment, IR, compliance)
-├── .github/workflows/        # CI/CD (build, scan, sign, push)
-├── metrics/                  # Backend-agnostic Prometheus scrape config
-├── grafana/                  # Provisioned datasources + dashboards
-├── Dockerfile                # Multi-stage build with pinned plugins
-├── docker-compose.yml        # Production-grade compose with security hardening
-├── Caddyfile                 # Runtime configuration - untracked, generated from Caddyfile.example (WAF + TLS + reverse proxy)
-├── Caddyfile.example         # Templated configuration with 5 deployment examples
-├── .env.example              # Environment variable template (3 groups)
-├── TUNING.md                 # WAF tuning guide per application type
-├── ROADMAP.md                # Planned enhancements and compliance roadmap
-├── CHANGELOG.md              # Version history (Keep a Changelog)
-├── CONTRIBUTING.md           # Contribution guidelines
-├── SECURITY.md               # Vulnerability disclosure policy
-└── LICENSE                   # MIT License
+│   └── systemd/                 # caddy-waf.service and Caddyfile.systemd for bare metal
+├── docs/                        # Runbooks and compliance mappings
+│   ├── deployment-checklist.md
+│   ├── incident-response.md
+│   ├── reachability-cve-2026-116587.md
+│   ├── slsa-compliance.md
+│   └── soc2-mappings.md
+├── grafana/
+│   ├── dashboards/              # caddy-waf.json dashboard
+│   └── provisioning/            # Datasources for VictoriaMetrics and Prometheus
+├── metrics/
+│   └── prometheus.yml           # Scrape config shared by both observability backends
+├── tests/
+│   ├── integration/             # go-ftw suites: 00-baseline, 01-evasion, 02-hardening, crs/
+│   ├── Caddyfile.test           # Caddyfile used by the test stack
+│   └── ftw.yml                  # go-ftw configuration
+├── tools/                       # Pinned tool installer, versions.mk, test runner scripts
+├── .github/
+│   ├── workflows/               # lint.yml, test.yml, build.yml
+│   └── dependabot.yml           # Docker, Docker Compose, GitHub Actions and uv updates
+├── Caddyfile                    # Runtime config: untracked, copied from Caddyfile.example
+├── Caddyfile.example            # Template with 5 deployment examples
+├── Dockerfile                   # Multi-stage build with pinned plugins
+├── docker-compose.yml           # Compose stack: read-only rootfs, cap_drop ALL, no-new-privileges
+├── docker-compose.test.yml      # Override used by the test targets
+├── .env.example                 # Environment variable template (3 groups)
+├── Makefile                     # Test, lint and release-gate targets
+├── TUNING.md                    # WAF tuning guide per application type
+├── ROADMAP.md                   # Planned enhancements and compliance roadmap
+├── CHANGELOG.md                 # Version history (Keep a Changelog)
+├── CONTRIBUTING.md              # Contribution guidelines
+├── SECURITY.md                  # Vulnerability disclosure policy
+└── LICENSE                      # MIT License
 ```
 
 ### Data flow
@@ -157,7 +179,7 @@ caddy-waf/
 ```mermaid
 flowchart LR
     Client[Client] -->|HTTPS :443| Caddy[Caddy v2.11.9]
-    Caddy -->|WAF layer| Coraza[Coraza WAF v2.6.2]
+    Caddy -->|WAF layer| Coraza[Coraza WAF v3.8.1 via coraza-caddy v2.6.2]
     Coraza -->|OWASP CRS v4.31.0| Rules[CRS v4 Rules]
     Coraza -->|Decision| Action{Allow?}
     Action -->|Yes| Backend[Upstream Backend]
@@ -168,18 +190,255 @@ flowchart LR
 
 ---
 
-## 📖 Configuration Guide
+## 🛡️ Threat model
 
-### WAF Modes
-The WAF operates in three modes (configured in Caddyfile):
+**Protects against** (each class is covered by integration tests, see [Tests](#-tests)):
 
-1. **DetectionOnly** (Default): Logs attacks without blocking - perfect for initial deployment
-2. **On**: Active protection - blocks malicious requests
-3. **Off**: Disables WAF completely
+- OWASP CRS attack classes: SQL injection, XSS, local and remote file inclusion, remote code execution and shell injection, PHP injection, Java attacks (Log4Shell), session fixation, HTTP request smuggling and response splitting, multipart evasion, scanner user agents, and generic application attacks (cloud-metadata SSRF, prototype pollution, SSTI)
+- Perimeter probes for `.env`, `.git`, `.aws/credentials`, `.docker/config.json`, `.htpasswd`, `.sql` dumps, `.bak` and `.conf` files, blocked natively by Caddy even in DetectionOnly mode
+- Banner disclosure (`Server` and `X-Powered-By` are suppressed) and missing security headers
+- Request flooding on routes that import the rate limiting snippet
 
-> **Recommended rollout:** Keep `SecRuleEngine DetectionOnly` for a 7–14 day observation window. Review audit logs, tune CRS exclusions, then switch to `SecRuleEngine On` only after establishing a stable false-positive baseline.
+**Does not protect against:**
+
+- Attacks in DetectionOnly mode: CRS matches are logged, not blocked, until you set `SecRuleEngine On`
+- Business-logic and authorization flaws inside the upstream application
+- Direct access to the upstream backend that bypasses the proxy (restrict it at the network level)
+- Exposure of the Caddy admin API: keep port `2019` unpublished (see [Network exposure](#network-exposure))
+- Vulnerabilities in dependencies listed as pending in [SECURITY.md](./SECURITY.md#active--pending-advisories)
+
+---
+
+## 📜 Rules
+
+- **Source:** [OWASP Core Rule Set](https://coreruleset.org), tarball from `coreruleset/coreruleset`, SHA256-verified at build time (see the [Dockerfile](./Dockerfile))
+- **Version:** v4.31.0
+- **Count:** 14 CRS rule families under test (911, 913, 920, 921, 922, 930, 931, 932, 933, 934, 941, 942, 943, 944); the per-family test matrix is in [Tests](#-tests)
+- **Engine configuration:** `coraza.conf` from Coraza v3.8.1 (`coraza.conf-recommended`), SHA256-verified through the `CORAZA_CONF_SHA256` build argument
+- **Custom or newer rules:** mount a directory over `/etc/caddy/owasp-crs` (see [Configuration](#-configuration)) or follow [TUNING.md](TUNING.md#7-updating-crs-rules-without-rebuilding)
+
+---
+
+## 🎛️ Tuning
+
+The WAF starts in DetectionOnly mode.
+
+> **Recommended rollout:** Keep `SecRuleEngine DetectionOnly` for a 7-14 day observation window. Review audit logs, tune CRS exclusions, then switch to `SecRuleEngine On` only after establishing a stable false-positive baseline.
+
+Paranoia levels, anomaly thresholds, exclusions per application type (REST/JSON APIs, GraphQL, web applications, file uploads), and troubleshooting are documented in the [TUNING guide](TUNING.md). If users are blocked after enabling `On`, follow the [incident response runbook](docs/incident-response.md).
+
+---
+
+## ✅ Verification
+
+```bash
+# Check container health
+docker ps --filter "name=caddy-waf"
+
+# View logs
+docker logs caddy-waf
+
+# Request through the proxy
+curl -I https://yourdomain.com
+```
+
+Scan the published image:
+
+```bash
+# Scan image with Trivy
+docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.7.2
+
+# Scan with Docker Scout
+docker scout quickview ghcr.io/developmi/caddy-waf:v3.7.2
+```
+
+Verify the image signature, SBOM attestation and build provenance with the commands in [Supply chain verification](#supply-chain-verification), and run the 122-case suite with `make test` (see [Tests](#-tests)).
+
+---
+
+## 🐳 Docker deployment
+
+### Default compose stack
+
+```bash
+# Start with the example backend
+cp .env.example .env
+cp Caddyfile.example Caddyfile
+docker compose up -d
+```
+
+### Build from source
+
+```bash
+docker build \
+  --build-arg CORAZA_CADDY_REF=v2.6.2 \
+  --build-arg CADDY_RATELIMIT_REF=5625512 \
+  --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
+  -t caddy-waf:custom .
+```
+
+### Systemd deployment (bare metal)
+
+The unit runs on the **host network namespace**, so it uses the hardened
+config `deploy/systemd/Caddyfile.systemd`: the admin API is bound to loopback
+only (`admin localhost:2019`). Never use `0.0.0.0:2019` on a host network: the
+admin API accepts config POSTs.
+
+**Prerequisite:** caddy binary with Coraza and `/etc/caddy/coraza.conf` + `/etc/caddy/owasp-crs` installed on the host (see the pre-flight checklist in `docs/deployment-checklist.md`).
+
+```bash
+sudo cp deploy/systemd/caddy-waf.service /etc/systemd/system/
+sudo useradd -r -s /usr/sbin/nologin caddy-waf
+sudo install -D -o caddy-waf -g caddy-waf -m 0640 deploy/systemd/Caddyfile.systemd /etc/caddy/Caddyfile
+sudo -u caddy-waf caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl daemon-reload
+sudo systemctl enable --now caddy-waf
+```
+
+### Supply chain verification
+
+Verify the image signature before pulling in production. Releases from v3.7.2 are signed by the `build.yml` workflow on the release tag:
+
+```bash
+cosign verify \
+  --certificate-identity-regexp '^https://github\.com/Developmi/caddy-waf/\.github/workflows/build\.yml@refs/tags/v.*$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/developmi/caddy-waf@sha256:<digest>
+```
+
+Releases up to v3.7.1 were signed by `docker-build-scan-sign.yml`; verify those with:
+
+```bash
+cosign verify \
+  --certificate-identity-regexp '^https://github\.com/Developmi/caddy-waf/\.github/workflows/docker-build-scan-sign\.yml@refs/tags/v.*$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/developmi/caddy-waf@sha256:<digest>
+```
+
+The SBOM attestation (`cosign verify-attestation`) and build provenance (`gh attestation verify`) commands are in [SECURITY.md](./SECURITY.md#supply-chain).
+
+On a `v*` tag, `build.yml` publishes in this order: push the multi-arch image by digest only (no tag), Trivy gate (CRITICAL/HIGH) on the pushed digest, SBOM, Cosign sign, attestation and SLSA provenance, `cosign verify` and `verify-attestation`, and only then the release tag is applied to that verified digest.
+
+> **Tip:** Use immutable image digests (`@sha256:...`) instead of version tags in production for deterministic deployments.
+
+### Upgrade notes
+
+> [!NOTE]
+> **Volume ownership:** `/data` and `/config` are now writable by UID 1337 so ACME state persists. Existing `caddy_data` / `caddy_config` volumes created by older images keep root ownership; recreate them or run `chown -R 1337:1337` on them.
+
+> [!NOTE]
+> **Grafana password:** `GRAFANA_ADMIN_PASSWORD` is required for the observability profiles. Grafana refuses to start without it (there is no default password).
+
+### Monitoring
+
+#### Log structure
+
+```json
+{
+  "level": "info",
+  "ts": 1678901234.567,
+  "logger": "http.log.access",
+  "msg": "handled request",
+  "request": {
+    "method": "GET",
+    "uri": "/test",
+    "proto": "HTTP/2",
+    "remote_ip": "192.168.1.100"
+  },
+  "waf_action": "detected",
+  "waf_rule_id": "941100"
+}
+```
+
+#### WAF metrics to monitor
+
+The Caddy admin endpoint (`:2019/metrics`) exposes real Prometheus metrics:
+
+- `caddy_http_requests_total` - Total requests (labels: server, handler, method)
+- `caddy_http_request_duration_seconds` - Request latency histogram (labels include `code`)
+- `caddy_http_requests_in_flight` - Concurrent requests gauge
+- `caddy_reverse_proxy_upstreams_healthy` - Backend upstream health (0/1)
+- `caddy_config_last_reload_successful` - Config reload status
+
+> **Note:** coraza-caddy (up to v2.6.1) does not export `coraza_waf_*` metrics
+> (upstream limitation tracked in [coraza-caddy#82](https://github.com/corazawaf/coraza-caddy/issues/82)).
+> WAF rule IDs and decisions are available in the JSON audit log on stdout, not on `/metrics`.
+
+### 📊 Observability (metrics + dashboards)
+
+Dual-backend observability: the same `metrics/prometheus.yml` scrape config
+works with **both** VictoriaMetrics and Prometheus (identical Prometheus
+exposition format), so Caddy's `/metrics` output needs no changes. Pick one
+profile:
+
+```bash
+# VictoriaMetrics + Grafana (Grafana on http://localhost:3000)
+docker compose --profile observability-vm up -d
+
+# Prometheus + Grafana (Grafana on http://localhost:3001)
+docker compose --profile observability-prom up -d
+```
+
+Profile services are **not** started by plain `docker compose up` - default
+behavior is unchanged. Grafana is bound to loopback only (127.0.0.1), with
+anonymous read access so the dashboard opens without login
+(admin UI user: `GRAFANA_ADMIN_USER`, default `admin`). `GRAFANA_ADMIN_PASSWORD`
+is **required** for the observability profiles: Grafana refuses to start without it (no default password).
+
+#### How it works
+
+- `metrics/prometheus.yml` - single canonical scrape config, mounted read-only:
+  VictoriaMetrics consumes it via `-promscrape.config`, Prometheus via
+  `--config.file`. Targets the internal `caddy-waf:2019`.
+- Caddyfile.example exposes the admin endpoint (`/metrics`) on `0.0.0.0:2019` and
+  enables `caddy_http_*` metric collection.
+- Each profile provisions its own Grafana datasource (VictoriaMetrics or
+  Prometheus) pointing at the backend, and loads the same dashboard
+  (`grafana/dashboards/caddy-waf.json`): request rate, status codes, p95
+  latency, in-flight requests, backend health, throughput, request errors, plus
+  a WAF mode note.
+
+#### Network exposure
+
+Port `2019` (Caddy admin API) is **never published to the host** - the admin
+API can accept config POSTs, so it stays strictly inside the internal Docker
+network. Scraping happens over the `caddy-network` bridge only. Backends
+(VictoriaMetrics:8428, Prometheus:9090) are also internal-only.
+
+#### Tear down
+
+```bash
+docker compose --profile observability-vm down -v
+docker compose --profile observability-prom down -v
+```
+
+See [TUNING.md](TUNING.md#6-monitoring-and-alerts) for metric details.
+
+### 🧭 Operations documentation
+
+Operational runbooks live in [`docs/`](docs/):
+
+| Document | Purpose |
+|----------|---------|
+| [Deployment checklist](docs/deployment-checklist.md) | Step-by-step deploy, verify, and rollback for Docker Compose and systemd (bare-metal) |
+| [Incident response](docs/incident-response.md) | Runbook for WAF false positives and generic incidents, with severity table |
+| [SOC 2 mappings](docs/soc2-mappings.md) | Trust Services Criteria mapped to implemented controls, with step and file evidence and documented gaps |
+| [SLSA compliance](docs/slsa-compliance.md) | Supply-chain level assessment of the build pipeline (current: L2, partial L3) |
+
+---
+
+## 🔧 Configuration
+
+### WAF modes
+
+The WAF operates in three modes (configured in the Caddyfile):
+
+1. **DetectionOnly** (default): Logs attacks without blocking; recommended for the initial deployment
+2. **On**: Active protection; blocks malicious requests
+3. **Off**: Disables the WAF completely
 
 ### Example Caddyfile with WAF
+
 ```caddyfile
 {
     email admin@example.com
@@ -217,31 +476,35 @@ example.com {
 }
 ```
 
-### Advanced Configuration
-For detailed WAF tuning, rule exceptions, and performance optimization, see the complete [TUNING GUIDE](TUNING.md).
+### Advanced configuration
+
+For detailed WAF tuning, rule exceptions, and performance optimization, see the complete [TUNING guide](TUNING.md).
 
 Project roadmap and planned security integrations are tracked in [ROADMAP.md](ROADMAP.md).
 
-### Using Custom OWASP CRS Rules
+### Using custom OWASP CRS rules
+
 Mount your custom rules directory:
 ```yaml
 volumes:
   - ./custom-crs:/etc/caddy/owasp-crs
 ```
 
-### Environment Variables
+### Environment variables
+
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.7.1` | Caddy WAF image reference |
+| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.7.2` | Caddy WAF image reference |
 | `EXAMPLE_APP_IMAGE` | `traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44` | Demo backend image |
 | `SITE_ADDRESS` | `localhost` | Site address/server name used by Caddy |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy backend upstream |
 | `ACME_EMAIL` | (empty) | Email for Let's Encrypt certificates |
 | `GRAFANA_ADMIN_PASSWORD` | (none) | Required only for the observability profiles; Grafana will not start without it |
 
-### Plugins Included
+### Plugins included
+
 - `github.com/corazawaf/coraza-caddy/v2@v2.6.2` - Coraza WAF integration
-- `github.com/mholt/caddy-ratelimit@v0.1.0` - Rate limiting (DDoS protection)
+- `github.com/mholt/caddy-ratelimit@v0.1.0` - Rate limiting
 
 > **Note:** `caddy-ratelimit` development is active but releases are not tagged beyond `v0.1.0`. This image pins the module by commit SHA (`5625512`) to include post-tag fixes. See [Dockerfile](./Dockerfile) for the pinned reference.
 
@@ -251,89 +514,17 @@ volumes:
 
 ---
 
-## 🐳 Docker Deployment
+## 🧪 Tests
 
-### Default compose stack
-```bash
-# Start with example backend
-cp .env.example .env
-cp Caddyfile.example Caddyfile
-docker compose up -d
-```
+### Integration tests (go-ftw and perimeter hardening)
 
-### Build from source
-```bash
-docker build \
-  --build-arg CORAZA_CADDY_REF=v2.6.2 \
-  --build-arg CADDY_RATELIMIT_REF=5625512 \
-  --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
-  -t caddy-waf:custom .
-```
-
-### Systemd deployment (bare-metal)
-The unit runs on the **host network namespace**, so it uses the zero-trust
-config `deploy/systemd/Caddyfile.systemd` - the admin API is bound to loopback
-only (`admin localhost:2019`). Never use `0.0.0.0:2019` on a host network: the
-admin API accepts config POSTs.
-
-**Prerequisite:** caddy binary with Coraza and `/etc/caddy/coraza.conf` + `/etc/caddy/owasp-crs` installed on the host (see pre-flight checklist in `docs/deployment-checklist.md`).
+The WAF and perimeter defenses are verified with the [go-ftw](https://github.com/coreruleset/go-ftw) framework and automated HTTP assertion gates across **122 automated integration tests** structured under Screaming Architecture:
 
 ```bash
-sudo cp deploy/systemd/caddy-waf.service /etc/systemd/system/
-sudo useradd -r -s /usr/sbin/nologin caddy-waf
-sudo install -D -o caddy-waf -g caddy-waf -m 0640 deploy/systemd/Caddyfile.systemd /etc/caddy/Caddyfile
-sudo -u caddy-waf caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl daemon-reload
-sudo systemctl enable --now caddy-waf
-```
-
-### Supply chain verification
-
-Verify the image signature before pulling in production:
-
-```bash
-cosign verify \
-  --certificate-identity "https://github.com/developmi/caddy-waf/.github/workflows/docker-build-scan-sign.yml@refs/heads/main" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  ghcr.io/developmi/caddy-waf@sha256:<digest>
-```
-
-> **Tip:** Use immutable image digests (`@sha256:...`) instead of version tags in production for deterministic deployments.
-
----
-
-## 🧪 Testing & Validation
-
-### Verify Installation
-```bash
-# Check container health
-docker ps --filter "name=caddy-waf"
-
-# View logs
-docker logs caddy-waf
-
-# Test WAF is working
-curl -I https://yourdomain.com
-```
-
-### Security Scanning
-```bash
-# Scan image with Trivy
-docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.7.1
-
-# Scan with Docker Scout
-docker scout quickview ghcr.io/developmi/caddy-waf:v3.7.1
-```
-
-### Integration Tests (go-ftw & Perimeter Hardening)
-
-The WAF and perimeter defenses are rigorously verified using the [go-ftw](https://github.com/coreruleset/go-ftw) framework and automated HTTP assertion gates across **122 automated integration tests** structured under Screaming Architecture:
-
-```bash
-# General test suite (runs all linters + 122 WAF tests + live security headers + bare-boot regression)
+# Functional suite (122 WAF tests + live security headers + bare-boot + kernel asserts; no lint, no Trivy)
 make test
 
-# Granular suites (run in milliseconds for fast feedback loops)
+# Granular suites (faster feedback than the full run)
 make test-waf        # Runs all 122 integration tests + live security header verification
 make test-baseline   # Runs 00-baseline (12 tests: clean traffic + false-positive resilience)
 make test-evasion    # Runs 01-evasion (6 tests: double-encoding, fullwidth, bypass vectors)
@@ -343,22 +534,21 @@ make test-suite SUITE=crs/942-attack-sqli  # Target any specific family or subdi
 make test-boot       # Runs bare-boot regression gate (proves baked container boots as UID 1337)
 ```
 
-#### Pre-push and release gates
+### Pre-push and release gates
 
 ```bash
+make lint                           # yamllint, hadolint, actionlint, zizmor
 make check                          # lint + check-exceptions + check-dockerignore (no containers started)
-make check-exceptions               # validates .trivyignore.yaml: justification, owner, URL, expiry <= 90 days
+make check-exceptions               # validates .trivyignore.yaml (shipped image) and .trivyignore.base.yaml (non-shipped external images): justification, owner, URL, expiry <= 90 days
 make check-dockerignore             # validates .dockerignore secret and context exclusions
-make release-ready IMAGE=<image>    # doctor + check + test-security against the given image (default caddy-waf:local)
+make test-security IMAGE=<image>    # check-exceptions + four Trivy layers: scan-fs, scan-config, scan-base, scan-image (IMAGE required, no auto-build; SARIF=1 writes sarif/)
+make release-ready IMAGE=<image>    # doctor + check + test-security against the given image (IMAGE required)
 make check-upstream                 # read-only gh api report of PINNED vs LATEST (Caddy, CRS, coraza-caddy, cloudflare, ratelimit, go-jose v4, x/net replaces); STRICT=1 exits non-zero on drift
 ```
 
-> [!NOTE]
-> **Upgrade note (volume ownership):** `/data` and `/config` are now writable by UID 1337 so ACME state persists. Existing `caddy_data` / `caddy_config` volumes created by older images keep root ownership; recreate them or run `chown -R 1337:1337` on them.
+CI runs `lint.yml` (job `lint`) and `test.yml` (job `WAF integration tests`) on every pull request and on pushes to `main`; `build.yml` (job `Build and scan`) runs `make test-security` plus a per-arch `scan-image` on pull requests and pushes (SARIF upload on push only) and publishes on `v*` tags, after requiring green `lint` and `WAF integration tests` checks on the tagged commit.
 
-On a `v*` tag, `docker-build-scan-sign.yml` publishes in this order: push the multi-arch image by digest only (no tag), Trivy gate (CRITICAL/HIGH) on the pushed digest, SBOM, Cosign sign, attestation and SLSA provenance, `cosign verify` and `verify-attestation`, and only then the release tag is applied to that verified digest.
-
-#### Suite Coverage Matrix (122 Tests)
+### Suite coverage matrix (122 tests)
 
 | Suite Domain | Tests | Focus & Attack Vectors Covered |
 |---|:---:|---|
@@ -382,131 +572,11 @@ On a `v*` tag, `docker-build-scan-sign.yml` publishes in this order: push the mu
 
 ---
 
-## 📈 Monitoring & Observability
-
-### Log Structure
-```json
-{
-  "level": "info",
-  "ts": 1678901234.567,
-  "logger": "http.log.access",
-  "msg": "handled request",
-  "request": {
-    "method": "GET",
-    "uri": "/test",
-    "proto": "HTTP/2",
-    "remote_ip": "192.168.1.100"
-  },
-  "waf_action": "detected",
-  "waf_rule_id": "941100"
-}
-```
-
-### WAF Metrics to Monitor
-The Caddy admin endpoint (`:2019/metrics`) exposes real Prometheus metrics:
-
-- `caddy_http_requests_total` - Total requests (labels: server, handler, method)
-- `caddy_http_request_duration_seconds` - Request latency histogram (labels include `code`)
-- `caddy_http_requests_in_flight` - Concurrent requests gauge
-- `caddy_reverse_proxy_upstreams_healthy` - Backend upstream health (0/1)
-- `caddy_config_last_reload_successful` - Config reload status
-
-> **Note:** coraza-caddy (up to v2.6.1) does not export `coraza_waf_*` metrics
-> (upstream limitation tracked in [coraza-caddy#82](https://github.com/corazawaf/coraza-caddy/issues/82)).
-> WAF rule IDs and decisions are available in the JSON audit log on stdout, not on `/metrics`.
-
----
-
-## 📊 Observability (metrics + dashboards)
-
-Dual-backend observability: the same `metrics/prometheus.yml` scrape config
-works with **both** VictoriaMetrics and Prometheus (identical Prometheus
-exposition format), so Caddy's `/metrics` output needs no changes. Pick one
-profile:
-
-```bash
-# VictoriaMetrics + Grafana (Grafana on http://localhost:3000)
-docker compose --profile observability-vm up -d
-
-# Prometheus + Grafana (Grafana on http://localhost:3001)
-docker compose --profile observability-prom up -d
-```
-
-Profile services are **not** started by plain `docker compose up` - default
-behavior is unchanged. Grafana is bound to loopback only (127.0.0.1), with
-anonymous read access so the dashboard opens without login
-(admin UI user: `GRAFANA_ADMIN_USER`, default `admin`). `GRAFANA_ADMIN_PASSWORD`
-is **required** for the observability profiles: Grafana refuses to start without it (no default password).
-
-### How it works
-
-- `metrics/prometheus.yml` - single canonical scrape config, mounted read-only:
-  VictoriaMetrics consumes it via `-promscrape.config`, Prometheus via
-  `--config.file`. Targets the internal `caddy-waf:2019`.
-- Caddyfile.example exposes the admin endpoint (`/metrics`) on `0.0.0.0:2019` and
-  enables `caddy_http_*` metric collection.
-- Each profile provisions its own Grafana datasource (VictoriaMetrics or
-  Prometheus) pointing at the backend, and loads the same dashboard
-  (`grafana/dashboards/caddy-waf.json`): request rate, status codes, p95
-  latency, in-flight requests, backend health, throughput, request errors, plus
-  a WAF mode note.
-
-### Security
-
-Port `2019` (Caddy admin API) is **never published to the host** - the admin
-API can accept config POSTs, so it stays strictly inside the internal Docker
-network. Scraping happens over the `caddy-network` bridge only. Backends
-(VictoriaMetrics:8428, Prometheus:9090) are also internal-only.
-
-### Tear down
-
-```bash
-docker compose --profile observability-vm down -v
-docker compose --profile observability-prom down -v
-```
-
-See [TUNING.md](TUNING.md#6-monitoring-and-alerts) for metric details.
-
----
-
-## 🧭 Operations Documentation
-
-Operational runbooks live in [`docs/`](docs/):
-
-| Document | Purpose |
-|----------|---------|
-| [Deployment checklist](docs/deployment-checklist.md) | Step-by-step deploy, verify, and rollback for Docker Compose and systemd (bare-metal) |
-| [Incident response](docs/incident-response.md) | Runbook for WAF false positives and generic incidents, with severity table |
-| [SOC 2 mappings](docs/soc2-mappings.md) | Trust Services Criteria mapped to implemented controls, with file:line evidence and honest gaps |
-| [SLSA compliance](docs/slsa-compliance.md) | Supply-chain level assessment of the build pipeline (current: L2, partial L3) |
-
----
-
 ## 🔒 Security
 
 This project follows a coordinated disclosure policy.
 If you discover a vulnerability, **do not open a public issue**.
-See [SECURITY.md](./SECURITY.md) for:
-- Supported versions
-- Reporting instructions (GitHub Advisory + email)
-- Response timelines (48h acknowledgment, 30-day fix target)
-- Supply chain verification (Cosign + Trivy)
-
-### Supported versions
-
-| Version | Supported |
-|---------|-----------|
-| 3.7.x   | ✅ Yes (current) |
-| 3.6.x   | ❌ No     |
-| 3.5.x   | ❌ No     |
-| 2.0.x   | ❌ No     |
-| 1.0.x   | ❌ No     |
-
----
-
-## 📋 Security Advisory
-
-Security advisories and resolved CVEs are documented in [SECURITY.md](./SECURITY.md#resolved-cves).
+See [SECURITY.md](./SECURITY.md) for supported versions, reporting instructions, response timelines, supply chain verification, and the list of [resolved CVEs](./SECURITY.md#resolved-cves).
 
 ---
 
@@ -514,26 +584,6 @@ Security advisories and resolved CVEs are documented in [SECURITY.md](./SECURITY
 
 See [CHANGELOG.md](./CHANGELOG.md) for the full version history.
 The project follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
-
-| Version | Date | Highlights |
-|---------|------|------------|
-| [3.7.1](./CHANGELOG.md#371---2026-11-28) | 2026-11-28 | OWASP CRS v4.31.0, Caddy 2.11.9 runtime digest refresh, go-ftw v2.7.0, observability stack bumps |
-| [3.7.0](./CHANGELOG.md#370---2026-11-16) | 2026-11-16 | Upgraded Caddy core to v2.11.9 (7 GHSAs mitigated), go-jose/v4 to v4.1.9, Go toolchain to 1.27.4 |
-| [3.6.4](./CHANGELOG.md#364---2026-11-07) | 2026-11-07 | Upstream golang.org/x/net to v0.62.0 (mitigating CVE-2026-78661) |
-| [3.6.3](./CHANGELOG.md#363---2026-11-04) | 2026-11-04 | Upstream go-jose/v4 to v4.1.8 (5 security advisories mitigated, ML-DSA support) |
-| [3.6.2](./CHANGELOG.md#362---2026-10-28) | 2026-10-28 | Mitigated CVE-2026-116587 (go-jose v4.1.6), Go 1.27.3 toolchain, Trivy 0.76.1, go-ftw 2.6.2 |
-| [3.6.1](./CHANGELOG.md#361---2026-10-11) | 2026-10-11 | Coraza WAF v3.8.1 (coraza-caddy v2.6.2, 6 GHSA advisories resolved), container kernel hardening asserts (`make test-kernel`) |
-| [3.6.0](./CHANGELOG.md#360---2026-10-05) | 2026-10-05 | Caddy 2.11.7, OWASP CRS 4.30.0, OpenSSF Best Practices passing badge, CSP baseline, active rate limiting |
-| [3.5.5](./CHANGELOG.md#355---2026-09-23) | 2026-09-23 | 122-test integration matrix (12 CRS families), granular test runners, native Caddy perimeter hardening & banner suppression, CI test gate |
-| [3.5.4](./CHANGELOG.md#354---2026-09-21) | 2026-09-21 | Coraza WAF 2.6.1, grpc v1.83.2, CVE-2026-84304 & CVE-2026-84445 resolved, empty .trivyignore |
-| [3.5.2](./CHANGELOG.md#352---2026-09-09) | 2026-09-09 | coraza-caddy v2.6.0 (WebSocket+WAF fixes, grpc v1.82.1), digest-pinned base, CI/CD hardening |
-| [3.4.0](./CHANGELOG.md#340---2026-08-24) | 2026-08-24 | OWASP CRS 4.29.0, Trivy v0.74.0, 20-case integration suite (OWASP Top 10 2025), Actions bumps |
-| [3.3.2](./CHANGELOG.md#332---2026-08-14) | 2026-08-14 | WAF default active (DetectionOnly), dual-arch scanning, boot regression gate, systemd variant tracked |
-| [3.3.1](./CHANGELOG.md#331---2026-08-11) | 2026-08-11 | HEALTHCHECK via admin /metrics (curl), resource limits (512m/1 CPU), JSON-file log rotation, version alignment |
-| [3.3.0](./CHANGELOG.md#330---2026-08-11) | 2026-08-11 | Tool bumps (hadolint 2.15.1, go-ftw 2.5.0, Trivy v0.73.0), full apk upgrade, HEALTHCHECK JSON, version alignment |
-| [3.0.0](./CHANGELOG.md#300---2026-07-01) | 2026-07-01 | Caddy 2.11.4 upgrade, Official upstream plugins, CVE fixes, security headers plugin |
-| [2.0.0](./CHANGELOG.md#200---2026-03-14) | 2026-03-14 | Security hardening, systemd, OCI labels, CI updates |
-| [1.0.0](./CHANGELOG.md#100---2026-02-09) | 2026-02-09 | Initial release with Coraza WAF + OWASP CRS |
 
 ---
 
@@ -543,41 +593,32 @@ Contributions are welcome. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) befo
 This project follows [Conventional Commits](https://www.conventionalcommits.org/) and the Developmi engineering standard.
 
 ### Quick links
-- **Report a bug or request a feature:** [GitHub Issues](https://github.com/developmi/caddy-waf/issues)
+- **Report a bug or request a feature:** [GitHub Issues](https://github.com/Developmi/caddy-waf/issues)
 - **Advanced configuration:** [TUNING.md](TUNING.md)
 - **Roadmap:** [ROADMAP.md](ROADMAP.md)
 
-### Consulting & Engineering Support
-Developmi is an independent security engineering practice by Miguel Lozano (not a company). For architecture reviews, custom configurations, or specialized consulting:
-- **Website:** [developmi.com](https://developmi.com)
-- **Email:** miguel@developmi.com
-- **GitHub:** [developmi](https://github.com/developmi)
+---
+
+## 🙏 Acknowledgments
+
+- [Caddy Server](https://caddyserver.com) - Web server with automatic HTTPS
+- [Coraza WAF](https://coraza.io) - Open-source OWASP Coraza WAF engine
+- [OWASP Core Rule Set](https://coreruleset.org) - Rule set used for request inspection
 
 ---
 
 ## 📄 License
 
-Copyright © 2026 Miguel Lozano | Developmi. Licensed under the [MIT License](./LICENSE).
-
-## 🙏 Acknowledgments
-
-- [Caddy Server](https://caddyserver.com) - Amazing web server with automatic HTTPS
-- [Coraza WAF](https://coraza.io) - Open-source OWASP Coraza WAF engine
-- [OWASP Core Rule Set](https://coreruleset.org) - Industry-standard protection rules
-- [Developmi](https://developmi.com) - DevOps & Security consulting
+Copyright © 2026 Miguel Lozano | Developmi.
+Licensed under the [MIT License](./LICENSE).
 
 ---
 
-## 🤝 Contact & Support
+## 🤝 Contact & support
 
 **Maintained by:** Miguel Lozano | Developmi
 
 - **Role:** Infrastructure & DevSecOps Consultant
-- **Philosophy:** _Security is not a feature; it is the baseline._
 - **Website:** [developmi.com](https://developmi.com)
-- **GitHub:** [developmi](https://github.com/developmi)
+- **GitHub:** [Miguel Lozano](https://github.com/Miguel-DevOps)
 - **LinkedIn:** [Miguel Lozano](https://www.linkedin.com/in/miguel-dev-ops)
-
----
-
-© 2026 Miguel Lozano | Developmi. Licensed under the MIT License.

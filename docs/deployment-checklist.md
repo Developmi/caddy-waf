@@ -18,20 +18,20 @@ you see unexpected blocking after enabling `On`.
 ## Pre-flight checks
 
 All runtime values are environment-driven (see docker-compose.yml:6,33-39 and
-README.md:228-235).
+README Configuration section, Environment Variables table).
 
 | Variable | Default | Required for | Check |
 |----------|---------|--------------|-------|
 | `SITE_ADDRESS` | `localhost` | Site address / server name | Set to your public domain when serving TLS via Let's Encrypt |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy target | Point to your real backend (service name on the compose network, or host:port) |
 | `ACME_EMAIL` | empty | Let's Encrypt certificate issuance | Set to a monitored mailbox (expiry warnings) |
-| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.7.0` | Image to run | Prefer an immutable digest (`@sha256:...`) in production |
+| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.7.2` | Image to run | Prefer an immutable digest (`@sha256:...`) in production |
 
 - [ ] `.env` exists and has real values (`cp .env.example .env`, then edit)
 - [ ] Runtime `Caddyfile` exists (`cp Caddyfile.example Caddyfile`) and matches
       your site (`{$SITE_ADDRESS}` block, `reverse_proxy` upstream)
 - [ ] Image signature verified with Cosign before pulling in production
-      (README.md:276-287)
+      (README Docker deployment section, Supply chain verification)
 - [ ] Ports 80/443 reachable from the internet (TLS challenge), or DNS already
       points to the server
 - [ ] Backend is reachable from the host / compose network
@@ -40,7 +40,7 @@ README.md:228-235).
 
 ## Docker Compose deployment
 
-Source of truth for the steps below: README.md:249-274 and docker-compose.yml.
+Source of truth for the steps below: the README Docker deployment section and docker-compose.yml.
 
 1. Validate the compose file before anything else:
 
@@ -69,15 +69,15 @@ Source of truth for the steps below: README.md:249-274 and docker-compose.yml.
 
 ## systemd deployment (bare-metal)
 
-Source of truth: deploy/systemd/caddy-waf.service and README.md:268-274.
+Source of truth: deploy/systemd/caddy-waf.service and the README Systemd deployment section.
 
 The unit runs `/usr/bin/caddy run --environ --config /etc/caddy/Caddyfile` as
 the `caddy-waf` user, so the runtime config and WAF rules live on disk, not in
 a container:
 
 - `/etc/caddy/Caddyfile` - site config for systemd, deployed from
-  `deploy/systemd/Caddyfile.systemd` (zero-trust variant: admin API bound to
-  loopback only). Do NOT reuse the compose runtime file - its admin bind
+  `deploy/systemd/Caddyfile.systemd` (hardened variant: admin API bound to
+  loopback only, `admin localhost:2019`). Do NOT reuse the compose runtime file - its admin bind
   assumes the container network
 - `/etc/caddy/coraza.conf` and `/etc/caddy/owasp-crs/` - Coraza + CRS rules
   referenced by the Caddyfile `Include` directives
@@ -146,7 +146,7 @@ a container:
       confirms Coraza is processing traffic
 - [ ] Metrics flow to your scrape target (observability profile):
       `docker compose --profile observability-vm up -d` or
-      `--profile observability-prom up -d` (README.md:351-397)
+      `--profile observability-prom up -d` (README Docker deployment section, Observability profiles)
 
 ## Rollback
 

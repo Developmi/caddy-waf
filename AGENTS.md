@@ -11,7 +11,7 @@
 
 ## Commands
 - **Run**: `docker compose up`
-- **Test**: `make test` (lint + test-security + WAF integration 122 tests + bare-boot + kernel asserts) | Granular: `make test-baseline`, `make test-evasion`, `make test-hardening`, `make test-crs`, `make test-boot`, `make test-kernel`, `make test-security`
+- **Test**: `make test` (WAF integration 122 tests + bare-boot + kernel asserts; no lint, no Trivy) | `make lint` | `make test-security IMAGE=<ref>` (check-exceptions + Trivy scan-fs/scan-config/scan-base/scan-image) | `make release-ready IMAGE=<ref>` | Granular: `make test-baseline`, `make test-evasion`, `make test-hardening`, `make test-crs`, `make test-boot`, `make test-kernel`
 - **Build**: `docker build -t caddy-waf .`
 - **Validate**: `docker compose config`
 - **Lint/Format**: N/A (no app source code)
@@ -19,7 +19,7 @@
 ## SDD Context
 - **CodeGraph indexed**: yes
 - **Graphify indexed**: yes (graphify-out/ present)
-- **Testing framework**: go-ftw integration suite (tests/integration, run via `make test-waf` or `make test`)
+- **Testing framework**: go-ftw integration suite (tests/integration, run via `make test-waf` or `make test`; Trivy layers via `make test-security IMAGE=<ref>`)
 - **Strict TDD**: disabled - no test runner detected
 - **Quality tools**: Trivy (container scanning) | Cosign (signing) | Syft (SBOM)
 
@@ -34,15 +34,16 @@
 - **Security validation rule**: always contrast the CURRENT date against registered security issues. Validate only OPEN/active advisories (`.trivyignore` entries, SECURITY.md pending sections, base image and dependency versions) — never historical/closed ones unless the user asks. Re-check open advisories on every session and whenever upstream versions move (e.g., pending HIGHs awaiting a newer Caddy release).
 
 ## CI/CD
-- **Workflow**: `docker-build-scan-sign.yml` - scan → sign → push (multi-arch amd64+arm64, tag-triggered only, release gated on full test + scan passing)
-- **Workflow**: `test-waf.yml` - functional gate: runs `make test-waf` (go-ftw, 122-case OWASP CRS & hardening suite + header check) and `make test-boot` on every PR and push to main
+- **Workflow**: `build.yml` (job `Build and scan`) - `make test-security` + per-arch `scan-image` → sign → push (multi-arch amd64+arm64, tag-triggered only, release gated on full test + scan passing)
+- **Workflow**: `test.yml` (job `WAF integration tests`) - functional gate: runs `make test-waf` (go-ftw, 122-case OWASP CRS & hardening suite + header check) and `make test-boot` on every PR and push to main
+- **Workflow**: `lint.yml` (job `lint`) - yamllint, hadolint, actionlint, zizmor on every PR and push to main
 - **Registry**: `ghcr.io/developmi/caddy-waf`
 - **Triggers**: tags v* (releases) + PRs to main (validation)
-- **Scan gate**: Trivy fails build on CRITICAL/HIGH (ignores unfixed)
+- **Scan gate**: Trivy fails build on CRITICAL/HIGH via `make test-security IMAGE=<ref>` (unfixed findings are not ignored; shipped-image exceptions in `.trivyignore.yaml`, non-shipped images in `.trivyignore.base.yaml`)
 
 ## Conventions
 - Commit style: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`)
-- Versioning: Semantic Versioning (v3.7.1 current)
+- Versioning: Semantic Versioning (v3.7.2 current)
 - Branch naming: `feat/desc`, `fix/desc`, `docs/desc`, `chore/desc`, `ci/desc`
 - go-ftw integration tests via `make test-waf` (122 tests across 14 CRS families, baseline, false positives, perimeter hardening) + live header validation (CSP, HSTS, no banners) + active rate limit burst test + bare-boot regression + kernel asserts (`make test-kernel`)
 - WAF default: DetectionOnly (change to On after 7-14 day observation window)
