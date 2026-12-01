@@ -269,14 +269,23 @@ scan-base: tools                   # Layer 3: external base and compose images
 	  fi; } | sort -u ); \
 	mdir=$$(mktemp -d) && merged=$$mdir/ignore.yaml && trap 'rm -f "$$merged"; rmdir "$$mdir"' EXIT; \
 	$(TOOLS)/yq eval-all '. as $$i ireduce ({}; .vulnerabilities += ($$i.vulnerabilities // []))' .trivyignore.yaml .trivyignore.base.yaml > "$$merged" || exit 1; \
-	rc=0; \
+	rc=0; seen=""; \
 	for ref in $$refs; do \
 	  out=$$(printf '%s' "$$ref" | tr -c 'A-Za-z0-9._-' '_'); \
 	  echo "== scan-base: $$ref"; \
 	  : "Author-approved interpretation of make-toolchain-contract.md:150: the project's own image is gated by scan-image in the same test-security run."; \
 	  repo=$$(printf '%s' "$$ref" | sed -E 's|@sha256:[0-9a-f]+$$||; s|:[^/]*$$||'); \
 	  if [ "$$repo" = "$(OWN_IMAGE_REPO)" ]; then echo "scan-base: skip $$ref (own image, gated by scan-image)"; continue; fi; \
+	  tag=$$(printf '%s' "$$ref" | sed -E 's|@sha256:[0-9a-f]+$$||' | sed -nE 's|^.*:([^/:]*)$$|\1|p'); \
+	  suffix=$$(printf '%s' "$$tag" | sed -E 's|^v?[0-9]+(\.[0-9]+)*||'); \
+	  key=$$(printf '%s' "$$repo$$suffix" | tr -c 'A-Za-z0-9._-' '_'); \
+	  case " $$seen " in *" $$key "*) echo "scan-base: category key '$$key' collides for $$ref; refusing to merge SARIF categories" >&2; exit 1;; esac; \
+	  seen="$$seen $$key"; \
 	  $(CLEAN_ENV) $(TOOLS)/trivy image --image-src remote --scanners vuln $(GATE_FLAGS) --ignorefile "$$merged" $(if $(SARIF),--format sarif --output $(SARIF_DIR)/base/scan-base-$$out.sarif,--format table) "$$ref" || rc=1; \
+	  if [ -n "$(SARIF)" ]; then \
+	    sarif=$(SARIF_DIR)/base/scan-base-$$out.sarif; \
+	    $(TOOLS)/jq --arg id "trivy-scan-base-$$key/" '.runs[].automationDetails = {"id": $$id}' "$$sarif" > "$$sarif.tmp" && mv "$$sarif.tmp" "$$sarif" || { rm -f "$$sarif.tmp"; echo "scan-base: failed to set automationDetails.id in $$sarif" >&2; rc=1; }; \
+	  fi; \
 	done; exit $$rc
 
 scan-image: tools                  # Layer 4: final image; IMAGE=<ref> required (PLATFORM=linux/arm64 scans one arch)

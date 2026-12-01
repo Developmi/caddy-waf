@@ -131,13 +131,13 @@ jobs:
           sarif_file: sarif/scan-config.sarif
           category: trivy-scan-config
 
-      # Base image file names derive from the image refs, so they are uploaded as one directory.
+      # Base-image files are uploaded as one directory. Each file carries its own category in
+      # automationDetails.id (set by `make scan-base`), so no category input is needed here.
       - name: Upload SARIF (base images)
         if: ${{ always() }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: sarif/base
-          category: trivy-scan-base
 
       - name: Upload SARIF (image, linux/amd64)
         if: ${{ always() }}
