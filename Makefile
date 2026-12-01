@@ -1,7 +1,35 @@
 include tools/versions.mk
 
+SHELL       := /usr/bin/env bash
+.SHELLFLAGS := -eu -o pipefail -c
 TOOLS := tools/bin
-UV := uv run
+UV := $(TOOLS)/uv run --locked
+
+# Zero trust: trivy/cosign/syft read TRIVY_*/COSIGN_*/SYFT_* environment variables
+# as flags (TRIVY_SKIP_DIRS alone would silence the gate). Strip them from every tool call.
+AMBIENT_TOOL_VARS := $(filter TRIVY_% COSIGN_% SYFT_%,$(.VARIABLES))
+unexport $(AMBIENT_TOOL_VARS)
+CLEAN_ENV := env $(foreach v,$(AMBIENT_TOOL_VARS),-u $(v))
+
+# scan-image has no default: pass IMAGE=<registry>/<name>@<digest> (or a local tag).
+IMAGE      ?=
+PLATFORM   ?=
+SARIF_DIR  ?= sarif
+# CI sets SARIF=1: each Trivy run writes SARIF and gates in the same run.
+SARIF      ?=
+# Repository of this project's own image (no tag or digest); scan-base skips it, scan-image gates it.
+OWN_IMAGE_REPO ?= ghcr.io/developmi/caddy-waf
+
+# --ignore-unfixed is prohibited: exceptions live in .trivyignore.yaml (make check-exceptions).
+IGNORE_FLAG = $(if $(wildcard .trivyignore.yaml),--ignorefile .trivyignore.yaml)
+GATE_FLAGS  = --severity HIGH,CRITICAL --exit-code 1 --skip-version-check $(IGNORE_FLAG)
+# $(1) = SARIF file name; table output locally, SARIF in CI.
+SARIF_OUT   = $(if $(SARIF),--format sarif --output $(SARIF_DIR)/$(1).sarif,--format table)
+
+# Tracked-file evidence (fail closed): never read a git error as "no evidence".
+EVID_SH = git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "FAIL: not inside a git work tree: tracked-file evidence is unavailable" >&2; exit 1; }; \
+  files() { [ -n "$$*" ] || { echo "FAIL: empty EVIDENCE list (tools/versions.mk)" >&2; return 1; }; \
+    git ls-files -- "$$@" || { echo "FAIL: git ls-files failed" >&2; return 1; }; };
 
 .DEFAULT_GOAL := help
 
@@ -27,13 +55,17 @@ help:
 	@echo ""
 	@echo "Testing"
 	@echo "-------"
-	@echo "  make test           Run all checks (lint + trivy scan + WAF integration + bare-boot + kernel)"
-	@echo "  make test-security  Run Trivy container scan (fails on HIGH or CRITICAL findings)"
+	@echo "  make test           Run functional tests (WAF integration + bare-boot + kernel); no Trivy, no lint"
+	@echo "  make test-security  Run all four Trivy layers (fs, config, base images, final image); needs IMAGE=<ref>"
+	@echo "  make scan-fs        Trivy layer 1: repository filesystem"
+	@echo "  make scan-config    Trivy layer 2: Dockerfile, compose and IaC configuration"
+	@echo "  make scan-base      Trivy layer 3: external images in every FROM and compose image: key (own image skipped; gated by scan-image)"
+	@echo "  make scan-image     Trivy layer 4: final image (IMAGE=<ref> required; PLATFORM=linux/arm64 optional)"
 	@echo "  make test-waf       Run all WAF integration tests against live container"
 	@echo "  make test-baseline  Run baseline & false-positives suite (00-baseline)"
 	@echo "  make test-evasion   Run OWASP CRS evasion suite (01-evasion)"
 	@echo "  make test-hardening Run perimeter hardening & header suite (02-hardening)"
-	@echo "  make test-crs       Run all 12 OWASP CRS family suites (crs)"
+	@echo "  make test-crs       Run all 14 OWASP CRS family suites (crs)"
 	@echo "  make test-suite     Run specific test suite (e.g. SUITE=crs/942-attack-sqli)"
 	@echo "  make test-boot      Run bare-boot regression test (baked default as UID 1337)"
 	@echo "  make test-kernel    Run container kernel hardening asserts (UID 1337, CapEff, RO, noexec)"
@@ -90,6 +122,11 @@ tools:
 	YQ_SHA256_LINUX_ARM64=$(YQ_SHA256_LINUX_ARM64) \
 	YQ_SHA256_DARWIN_AMD64=$(YQ_SHA256_DARWIN_AMD64) \
 	YQ_SHA256_DARWIN_ARM64=$(YQ_SHA256_DARWIN_ARM64) \
+	UV_VERSION=$(UV_VERSION) \
+	UV_SHA256_LINUX_AMD64=$(UV_SHA256_LINUX_AMD64) \
+	UV_SHA256_LINUX_ARM64=$(UV_SHA256_LINUX_ARM64) \
+	UV_SHA256_DARWIN_AMD64=$(UV_SHA256_DARWIN_AMD64) \
+	UV_SHA256_DARWIN_ARM64=$(UV_SHA256_DARWIN_ARM64) \
 	JQ_VERSION=$(JQ_VERSION) \
 	JQ_SHA256_LINUX_AMD64=$(JQ_SHA256_LINUX_AMD64) \
 	JQ_SHA256_LINUX_ARM64=$(JQ_SHA256_LINUX_ARM64) \
@@ -114,21 +151,21 @@ doctor:
 	@test -x $(TOOLS)/actionlint -a -x $(TOOLS)/trivy || $(MAKE) --no-print-directory tools
 	@test "$$($(TOOLS)/trivy --version 2>/dev/null | awk 'NR==1{print $$2}')" = "$(TRIVY_VERSION)" \
 		|| { echo "FAIL: $(TOOLS)/trivy is not the pinned $(TRIVY_VERSION) (run 'make reinstall')"; exit 1; }
-	@for t in cosign syft yq jq; do test -x $(TOOLS)/$$t || { echo "FAIL: $(TOOLS)/$$t missing (run 'make tools')"; exit 1; }; done
+	@for t in cosign syft yq jq uv; do test -x $(TOOLS)/$$t || { echo "FAIL: $(TOOLS)/$$t missing (run 'make tools')"; exit 1; }; done
 	@test "$$(head -1 $(TOOLS)/.cosign.version)" = "$(COSIGN_VERSION)" -a "$$(head -1 $(TOOLS)/.syft.version)" = "$(SYFT_VERSION)" \
-		-a "$$(head -1 $(TOOLS)/.yq.version)" = "$(YQ_VERSION)" -a "$$(head -1 $(TOOLS)/.jq.version)" = "$(JQ_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.yq.version)" = "$(YQ_VERSION)" -a "$$(head -1 $(TOOLS)/.jq.version)" = "$(JQ_VERSION)" -a "$$(head -1 $(TOOLS)/.uv.version)" = "$(UV_VERSION)" \
 		|| { echo "FAIL: cosign/syft/yq/jq stamp differs from the pin (run 'make reinstall')"; exit 1; }
 	@printf "\n"
 	@printf "Development Environment\n"
 	@printf "=======================\n\n"
-	@printf "%-18s %s\n" "Python" "$$(uv run python --version | awk '{print $$2}')"
-	@printf "%-18s %s\n" "uv" "$$(uv --version | awk '{print $$2}')"
+	@printf "%-18s %s\n" "Python" "$$($(UV) python --version | awk '{print $$2}')"
+	@printf "%-18s %s\n" "uv" "$$($(TOOLS)/uv --version | awk '{print $$2}')"
 	@printf "%-18s %s\n" "Docker" "$$(docker version --format '{{.Client.Version}}')"
 	@printf "%-18s %s\n" "actionlint" "$$($(TOOLS)/actionlint -version | head -1)"
 	@printf "%-18s %s\n" "hadolint" "$$($(TOOLS)/hadolint --version | awk '{print $$NF}')"
 	@printf "%-18s %s\n" "golangci-lint" "$$($(TOOLS)/golangci-lint version | awk '{print $$4}')"
-	@printf "%-18s %s\n" "yamllint" "$$(uv run yamllint --version | awk '{print $$2}')"
-	@printf "%-18s %s\n" "zizmor" "$$(uv run zizmor --version | awk '{print $$2}')"
+	@printf "%-18s %s\n" "yamllint" "$$($(UV) yamllint --version | awk '{print $$2}')"
+	@printf "%-18s %s\n" "zizmor" "$$($(UV) zizmor --version | awk '{print $$2}')"
 	@printf "%-18s %s\n" "go-ftw" "$$($(TOOLS)/go-ftw --version 2>/dev/null | head -1 | awk '{print $$3}' || echo 'not installed')"
 	@printf "%-18s %s\n" "trivy" "$$($(TOOLS)/trivy --version 2>/dev/null | head -1 | awk '{print $$2}' || echo 'not installed')"
 	@printf "%-18s %s\n" "cosign" "$$($(TOOLS)/cosign version --json 2>/dev/null | $(TOOLS)/jq -r .gitVersion)"
@@ -138,7 +175,7 @@ doctor:
 	@echo
 
 .PHONY: lint
-lint: lint-yaml lint-actions lint-docker lint-security
+lint: tools lint-yaml lint-actions lint-docker lint-security
 	@echo
 	@echo "✓ All lint checks passed."
 
@@ -171,16 +208,84 @@ lint-security:
 
 
 .PHONY: test test-waf test-baseline test-evasion test-hardening test-crs test-suite test-boot test-kernel test-security test-clean
-test: lint test-security test-waf test-boot test-kernel       # Run all checks (lint + trivy scan + WAF integration + bare boot + kernel asserts)
+# Functional tests only: lint runs in lint.yml and the Trivy layers in build.yml (test-security).
+test: test-waf test-boot test-kernel       # Run functional tests (WAF integration + bare boot + kernel asserts)
 	@echo "✓ All tests passed."
 
-IMAGE ?= caddy-waf:local
+# --- Security: four Trivy layers (build.yml runs this with the image it builds) ---
+test-security: tools check-exceptions scan-fs scan-config scan-base scan-image   # All Trivy layers; IMAGE=<ref> required
+	@echo "✓ Trivy security scans passed (0 HIGH, 0 CRITICAL beyond accepted exceptions)."
 
-test-security: tools check-exceptions   # Run Trivy vulnerability scan against container image (gate on HIGH/CRITICAL)
-	@echo "==> Security (Trivy container scan: $(IMAGE))"
-	@docker image inspect $(IMAGE) >/dev/null 2>&1 || docker build -t $(IMAGE) .
-	@$(TOOLS)/trivy image --ignorefile .trivyignore.yaml --exit-code 1 --severity HIGH,CRITICAL $(IMAGE)
-	@echo "✓ Trivy container security scan passed (0 HIGH, 0 CRITICAL)."
+.PHONY: scan-fs scan-config scan-base scan-image
+
+scan-fs: tools                     # Layer 1: repository filesystem (lockfile CVEs, secrets)
+	@echo "==> Trivy layer 1: filesystem"
+	@mkdir -p $(SARIF_DIR)
+	@$(CLEAN_ENV) $(TOOLS)/trivy fs --scanners vuln,secret $(GATE_FLAGS) $(call SARIF_OUT,scan-fs) .
+
+scan-config: tools                 # Layer 2: Dockerfile, compose and IaC configuration
+	@echo "==> Trivy layer 2: configuration"
+	@mkdir -p $(SARIF_DIR)
+	@$(CLEAN_ENV) $(TOOLS)/trivy config $(GATE_FLAGS) $(call SARIF_OUT,scan-config) .
+
+# Layer 3: every external image named in a Dockerfile FROM (ARG defaults resolved,
+# stage aliases and scratch skipped) and every compose `image:` without `build:`.
+# ${VAR:-default} resolves to the default; any other unresolved variable fails.
+define BASE_IMAGES_AWK
+FNR == 1 { delete args; delete stage; from_seen = 0 }
+/^[[:space:]]*ARG[[:space:]]/ && !from_seen { split($$2, kv, "="); if (kv[2] != "") args[kv[1]] = kv[2]; next }
+/^[[:space:]]*FROM[[:space:]]/ {
+  from_seen = 1; i = 2
+  while ($$i ~ /^--/) i++
+  ref = $$i; alias = ""
+  if (toupper($$(i+1)) == "AS") alias = tolower($$(i+2))
+  while (match(ref, /\$$\{?[A-Za-z_][A-Za-z0-9_]*\}?/)) {
+    name = substr(ref, RSTART, RLENGTH); gsub(/[$${}]/, "", name)
+    if (!(name in args)) { print "unresolved ARG " name " in " FILENAME > "/dev/stderr"; bad = 1; exit }
+    ref = substr(ref, 1, RSTART-1) args[name] substr(ref, RSTART+RLENGTH)
+  }
+  if (!(tolower(ref) in stage) && tolower(ref) != "scratch") print ref
+  if (alias != "") stage[alias] = 1
+}
+END { exit bad }
+endef
+export BASE_IMAGES_AWK
+
+scan-base: tools                   # Layer 3: external base and compose images
+	@echo "==> Trivy layer 3: base images"
+	@$(EVID_SH) mkdir -p $(SARIF_DIR)/base; \
+	dfs=$$(files $(EVIDENCE_DOCKERFILE)) || exit 1; cfs=$$(files $(EVIDENCE_COMPOSE)) || exit 1; \
+	if [ -z "$$dfs$$cfs" ]; then echo "scan-base: no container evidence, skipped"; exit 0; fi; \
+	refs=$$( { \
+	  if [ -n "$$dfs" ]; then printf '%s\n' "$$dfs" | xargs awk "$$BASE_IMAGES_AWK" || exit 1; fi; \
+	  if [ -n "$$cfs" ]; then \
+	    while IFS= read -r f; do \
+	      $(TOOLS)/yq '.services[] | select(has("image") and (has("build") | not)) | .image' "$$f" | while IFS= read -r r; do \
+	        r=$$(printf '%s' "$$r" | sed -E 's/\$$\{[A-Za-z_][A-Za-z0-9_]*:?-([^}]*)\}/\1/g'); \
+	        case "$$r" in *'$$'*) echo "unresolved variable in compose image '$$r' ($$f)" >&2; exit 1;; esac; \
+	        printf '%s\n' "$$r"; \
+	      done || exit 1; \
+	    done <<<"$$cfs" || exit 1; \
+	  fi; } | sort -u ); \
+	mdir=$$(mktemp -d) && merged=$$mdir/ignore.yaml && trap 'rm -f "$$merged"; rmdir "$$mdir"' EXIT; \
+	$(TOOLS)/yq eval-all '. as $$i ireduce ({}; .vulnerabilities += ($$i.vulnerabilities // []))' .trivyignore.yaml .trivyignore.base.yaml > "$$merged" || exit 1; \
+	rc=0; \
+	for ref in $$refs; do \
+	  out=$$(printf '%s' "$$ref" | tr -c 'A-Za-z0-9._-' '_'); \
+	  echo "== scan-base: $$ref"; \
+	  : "Author-approved interpretation of make-toolchain-contract.md:150: the project's own image is gated by scan-image in the same test-security run."; \
+	  repo=$$(printf '%s' "$$ref" | sed -E 's|@sha256:[0-9a-f]+$$||; s|:[^/]*$$||'); \
+	  if [ "$$repo" = "$(OWN_IMAGE_REPO)" ]; then echo "scan-base: skip $$ref (own image, gated by scan-image)"; continue; fi; \
+	  $(CLEAN_ENV) $(TOOLS)/trivy image --image-src remote --scanners vuln $(GATE_FLAGS) --ignorefile "$$merged" $(if $(SARIF),--format sarif --output $(SARIF_DIR)/base/scan-base-$$out.sarif,--format table) "$$ref" || rc=1; \
+	done; exit $$rc
+
+scan-image: tools                  # Layer 4: final image; IMAGE=<ref> required (PLATFORM=linux/arm64 scans one arch)
+	@[ -n "$(IMAGE)" ] || { echo "FAIL: scan-image needs IMAGE=<registry>/<name>@<digest> (or a local tag); there is no default"; exit 1; }
+	@echo "==> Trivy layer 4: image $(IMAGE) $(PLATFORM)"
+	@mkdir -p $(SARIF_DIR)
+	@$(CLEAN_ENV) $(TOOLS)/trivy image --scanners vuln,secret $(GATE_FLAGS) \
+	  $(if $(PLATFORM),--platform $(PLATFORM)) \
+	  $(call SARIF_OUT,scan-image$(if $(PLATFORM),-$(subst /,-,$(PLATFORM)))) $(IMAGE)
 
 test-waf: tools                    # Run WAF integration tests against live container (all 122 tests)
 	@tools/test-integration.sh
@@ -194,7 +299,7 @@ test-evasion: tools                # Run OWASP CRS evasion suite (01-evasion)
 test-hardening: tools              # Run perimeter hardening & header suite (02-hardening)
 	@tools/test-integration.sh tests/integration/02-hardening
 
-test-crs: tools                    # Run all 12 OWASP CRS family suites (crs)
+test-crs: tools                    # Run all 14 OWASP CRS family suites (crs)
 	@tools/test-integration.sh tests/integration/crs
 
 test-suite: tools                  # Run specific test suite (e.g. make test-suite SUITE=crs/942-attack-sqli)
@@ -218,16 +323,16 @@ test-clean:                        # Force cleanup any leftover test containers
 check: lint check-exceptions check-dockerignore
 	@echo "✓ All pre-push checks passed."
 
-release-ready: doctor check test-security   # Pre-release gate; pass IMAGE=<ref> (default caddy-waf:local)
+release-ready: doctor check test-security   # Pre-release gate; IMAGE=<ref> required
 	@echo "✓ Release gate passed for $(IMAGE)."
 
-# Validates .trivyignore.yaml with the pinned tools/bin/yq + tools/bin/jq.
+# Validates .trivyignore.yaml and .trivyignore.base.yaml with the pinned tools/bin/yq + tools/bin/jq.
 check-exceptions: tools
 	@echo "==> Trivy exceptions"
 	@if [ -f .trivyignore ] && grep -qvE '^[[:space:]]*(#|$$)' .trivyignore; then \
 		echo "FAIL: legacy .trivyignore has entries; migrate them to .trivyignore.yaml"; exit 1; fi
-	@if [ ! -f .trivyignore.yaml ]; then echo "✓ No .trivyignore.yaml (no accepted-risk exceptions)."; exit 0; fi; \
-	out="$$($(TOOLS)/yq -o=json '.' .trivyignore.yaml | $(TOOLS)/jq -r --argjson max $(TRIVY_EXCEPTION_MAX_DAYS) ' \
+	@rc=0; for f in .trivyignore.yaml .trivyignore.base.yaml; do [ -f "$$f" ] || continue; \
+	out="$$($(TOOLS)/yq -o=json '.' "$$f" | $(TOOLS)/jq -r --argjson max $(TRIVY_EXCEPTION_MAX_DAYS) ' \
 		(now | strftime("%Y-%m-%d")) as $$today | (now + $$max * 86400 | strftime("%Y-%m-%d")) as $$limit | \
 		[.vulnerabilities[]?, .misconfigurations[]?, .secrets[]?, .licenses[]?] | .[] | \
 		(.id // "") as $$id | (.statement // "") as $$st | ((.expired_at // "") | tostring | .[0:10]) as $$exp | \
@@ -240,9 +345,9 @@ check-exceptions: tools
 		  elif $$exp > $$limit then "FAIL \($$id): expired_at \($$exp) is beyond \($$max) days (limit \($$limit))" \
 		  else empty end ), \
 		( if ([$$st | scan("Extended [0-9-]+:")] | length) >= 3 then "HIGH \($$id): extended 3+ times; needs review" else empty end )')" \
-		|| { echo "FAIL: cannot parse .trivyignore.yaml"; exit 1; }; \
-	[ -z "$$out" ] || echo "$$out"; \
-	if echo "$$out" | grep -q '^FAIL'; then exit 1; fi
+		|| { echo "FAIL: cannot parse $$f"; exit 1; }; \
+	[ -z "$$out" ] || echo "$$f: $$out"; \
+	if echo "$$out" | grep -q '^FAIL'; then rc=1; fi; done; exit $$rc
 	@echo "✓ Trivy exceptions are valid."
 
 define DOCKERIGNORE_CHECK

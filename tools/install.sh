@@ -16,6 +16,7 @@ mkdir -p "$BIN"
 : "${SYFT_VERSION:?}"
 : "${YQ_VERSION:?}"
 : "${JQ_VERSION:?}"
+: "${UV_VERSION:?}"
 
 INSTALLED=0
 
@@ -297,6 +298,18 @@ install_jq() {
         "https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-${jq_os}-${ARCH}"
 }
 
+install_uv() {
+    local target
+    case "$OS-$ARCH" in
+        linux-amd64) target=x86_64-unknown-linux-gnu ;;
+        linux-arm64) target=aarch64-unknown-linux-gnu ;;
+        darwin-amd64) target=x86_64-apple-darwin ;;
+        darwin-arm64) target=aarch64-apple-darwin ;;
+    esac
+    install_pinned uv UV "$UV_VERSION" \
+        "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${target}.tar.gz" "uv-${target}/uv"
+}
+
 install_actionlint
 install_hadolint
 install_golangci
@@ -306,6 +319,7 @@ install_cosign
 install_syft
 install_yq
 install_jq
+install_uv
 
 if [[ "$INSTALLED" -eq 1 ]]; then
     echo

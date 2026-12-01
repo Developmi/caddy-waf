@@ -21,10 +21,26 @@ updates:
       default-days: 7
     commit-message:
       prefix: "chore(deps):"
+    groups:
+      actions:
+        update-types:
+          - "minor"
+          - "patch"
 
-  # Python tooling managed with uv (pyproject.toml + uv.lock at repo root).
-  # Grouped so yamllint/zizmor updates land as one pull request per cycle.
-  - package-ecosystem: "pip"
+  # Evidence: docker-compose.yml, docker-compose.test.yml. No groups: each image bump is its own PR.
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps):"
+
+  # Python tooling locked with uv (pyproject.toml + uv.lock at repo root).
+  # One minor/patch group; major bumps stay individual PRs.
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -34,7 +50,7 @@ updates:
     commit-message:
       prefix: "chore(deps):"
     groups:
-      python-tooling:
-        patterns:
-          - "yamllint"
-          - "zizmor"
+      uv-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"

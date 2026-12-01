@@ -63,3 +63,15 @@ JQ_SHA256_LINUX_AMD64  := b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb
 JQ_SHA256_LINUX_ARM64  := 8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309
 JQ_SHA256_DARWIN_AMD64 := e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0
 JQ_SHA256_DARWIN_ARM64 := 2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e
+
+# Python runtime for the locked lint tools (yamllint, zizmor): installed by `make tools`
+# so CI needs no setup-uv action. sources (fetched 2026-12-01): uv-<target>.tar.gz.sha256
+UV_VERSION := 0.13.10
+UV_SHA256_LINUX_AMD64  := bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c
+UV_SHA256_LINUX_ARM64  := 14590f644805a6234ffe071154340669e38137f38e60aa9629690119704107d2
+UV_SHA256_DARWIN_AMD64 := 153e03197588204c04fc4c81cc4bafbfa4280222a385e4ee36a87aeec0ae63b4
+UV_SHA256_DARWIN_ARM64 := e419bf07533bdbf48795fc793601c834dd79db57a8c49ce8e25cfe3a8639958d
+
+# Evidence pathspecs (tracked files, `git ls-files`) shared by the Makefile.
+EVIDENCE_DOCKERFILE := 'Dockerfile' '*/Dockerfile' 'Dockerfile.*' '*/Dockerfile.*' '*.Dockerfile' '*.dockerfile' 'Containerfile' '*/Containerfile' 'Containerfile.*' '*/Containerfile.*'
+EVIDENCE_COMPOSE := 'compose*.y*ml' '*/compose*.y*ml' 'docker-compose*.y*ml' '*/docker-compose*.y*ml'

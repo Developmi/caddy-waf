@@ -76,3 +76,6 @@ graphify-out/
 tools/bin/
 # Local Pi runtime state
 .atl/
+
+# Generated SARIF reports (make SARIF=1 ...)
+sarif/
