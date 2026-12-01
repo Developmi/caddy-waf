@@ -58,6 +58,18 @@ vulnerabilities:
       Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-114466
       Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
     expired_at: 2027-02-28
+  - id: CVE-2026-137181
+    paths:
+      - "usr/share/grafana/bin/grafana"
+    statement: |
+      Justification: HIGH, fixed upstream (openfga 1.23.0) but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - grafana/grafana:13.3.2: Go binary embeds openfga v1.18.3; optional observability profile, not in default
+        'docker compose up', bound to 127.0.0.1; no fixed Grafana release as of 2026-12-01 (13.3.2 is the latest).
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-137181
+      Review trigger: new upstream Grafana release that rebuilds with openfga >= 1.23.0, or expiry.
+    expired_at: 2027-02-28
   - id: CVE-2026-21728
     paths:
       - "usr/share/grafana/data/plugins-bundled/**"

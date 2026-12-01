@@ -309,7 +309,7 @@ The following advisories do not affect this project. Listed for transparency.
 | `caddy:2.11.9-builder` | Go stdlib v1.26.5 in `xcaddy` (`CVE-2026-111943`, `-33818`, `-39821`, `-46600`, `-56853`, `-56858`, `-56859`, `-56860`, `-56862`, `-78667`, `-78669`, `-97031`); Alpine `git` 2.54.0 (`CVE-2026-105437`, `-111760`, `-114466`) | Build stage only, never shipped; the final binary is built and scanned separately. |
 | `caddy:2.11.9` (final base) | `CVE-2026-78661` (`golang.org/x/net` v0.60.0 in `/usr/bin/caddy`) | Replaced with `v0.62.0` in our final binary. |
 | `traefik/whoami:v1.12.0` | Go stdlib, `x/net`, `x/text` (`CVE-2026-56851`), `grpc` (`CVE-2026-84304`, `-84445`) | Demo backend (example profile), not the WAF; no newer tag upstream. |
-| `grafana/grafana:13.3.2` | Bundled datasource plugins: `tempo` (`CVE-2026-21728`, `-28377`), `x/net` (`CVE-2026-78661`), Go stdlib | Optional observability profile, not in the default `docker compose up`; 13.3.2 is the latest release. |
+| `grafana/grafana:13.3.2` | Bundled datasource plugins: `tempo` (`CVE-2026-21728`, `-28377`), `x/net` (`CVE-2026-78661`), Go stdlib; Grafana binary `openfga` v1.18.3 (`CVE-2026-137181`, fixed in 1.23.0) | Optional observability profile, not in the default `docker compose up`; 13.3.2 is the latest release. |
 | `prom/prometheus:v3.16.0` | `CVE-2026-78661` (`x/net` in `prometheus`, `promtool`) | Optional observability profile; admin port 2019 stays internal-only. |
 | `victoriametrics/victoria-metrics:v1.157.0` | none | Clean. |
 
