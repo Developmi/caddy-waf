@@ -17,7 +17,7 @@ RUN xcaddy build \
     --with github.com/corazawaf/coraza-caddy/v2@${CORAZA_CADDY_REF} \
     --with github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_REF} \
     --with github.com/caddy-dns/cloudflare@${CADDY_DNS_CLOUDFLARE_REF} \
-    --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+    --replace golang.org/x/net=golang.org/x/net@v0.63.0 \
     --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.9
 
 # Final Stage
@@ -30,6 +30,9 @@ LABEL org.opencontainers.image.authors="Miguel Lozano <miguel@developmi.com>"
 LABEL org.opencontainers.image.source="https://github.com/Developmi/caddy-waf"
 LABEL org.opencontainers.image.description="Production-ready Caddy web server with Coraza WAF and OWASP CRS"
 LABEL org.opencontainers.image.licenses="MIT"
+LABEL org.opencontainers.image.title="caddy-waf"
+LABEL org.opencontainers.image.vendor="Developmi"
+LABEL org.opencontainers.image.version="3.7.2"
 LABEL maintainer="Miguel Lozano"
 LABEL vendor="Developmi"
 LABEL version="3.7.2"
@@ -41,7 +44,9 @@ COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 
 # Upgrade all base image packages - pulls current Alpine 3.24 security fixes
 # (openssl/libssl, musl, busybox, zlib, ca-certificates, curl, c-ares, ...)
-RUN apk upgrade --no-cache
+# APK_REFRESH is a cache-buster: CI passes a per-run value so the layer is never reused.
+ARG APK_REFRESH=local
+RUN echo "apk refresh ${APK_REFRESH}" && apk upgrade --no-cache
 
 # --- WAF SETUP ---
 
