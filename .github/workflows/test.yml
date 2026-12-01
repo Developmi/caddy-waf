@@ -1,41 +1,38 @@
-name: Test WAF
+name: test
 
+# Functional tests only. Lint runs in lint.yml and every Trivy layer in build.yml, so no
+# check runs in more than one workflow. build.yml's publish job verifies that this
+# workflow's `WAF integration tests` check is green on the tagged commit before releasing.
 on:
-  pull_request:
+  pull_request:      # no branch filter: stacked PRs also get CI
   push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
+    branches: [main] # re-verifies the merged result
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  test-waf:
+  test:
     name: WAF integration tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Run WAF integration tests
+      - name: Install pinned tools
+        run: make tools
+
+      # WAF integration (go-ftw), bare-boot regression and kernel hardening asserts.
+      - name: Run tests
         run: |
           set -o pipefail
-          make test-waf 2>&1 | tee go-ftw.log
-
-      - name: Run container security scan (Trivy)
-        run: make test-security
-
-      - name: Run bare-boot regression test
-        run: make test-boot
-
-      - name: Run container kernel hardening asserts
-        run: make test-kernel
+          make test 2>&1 | tee go-ftw.log
 
       - name: Tear down test stack
         if: always()

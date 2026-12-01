@@ -3,13 +3,18 @@
 
 services:
   caddy-waf:
-    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.7.1}
+    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.7.2}
     container_name: caddy-waf
     user: "1337:1337"
     restart: unless-stopped
     # Resource limits
     mem_limit: 512m
     cpus: 1.0
+    pids_limit: 256
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -53,9 +58,22 @@ services:
 
   # Example backend service (optional)
   example-app:
-    image: ${EXAMPLE_APP_IMAGE:-containous/whoami:latest}
+    image: ${EXAMPLE_APP_IMAGE:-traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44}
     container_name: example-app
     restart: unless-stopped
+    # Demo backend, hardened like the WAF: non-root (nobody), read-only rootfs,
+    # no capabilities except binding port 80.
+    user: "65534:65534"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
     networks:
       - caddy-network
 
@@ -68,12 +86,19 @@ services:
   # =============================================================================
 
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.157.0
+    image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20
     container_name: victoriametrics
     restart: unless-stopped
     profiles: ["observability-vm"]
     # Official image runs as root by default; non-root needs a pre-chowned data
-    # volume, out of scope for this profile.
+    # volume, out of scope for this profile. Mitigated: read-only rootfs,
+    # cap_drop ALL, no-new-privileges.
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
     command:
       - "-promscrape.config=/etc/prometheus/prometheus.yml"
     volumes:
@@ -93,11 +118,17 @@ services:
       - caddy-network
 
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     container_name: prometheus
     restart: unless-stopped
     profiles: ["observability-prom"]
     user: "nobody"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
     volumes:
@@ -117,23 +148,38 @@ services:
       - caddy-network
 
   grafana-vm:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     container_name: grafana-vm
     restart: unless-stopped
     profiles: ["observability-vm"]
-    # Anonymous read access so dashboards are viewable without login
+    # Anonymous Viewer is acceptable only because port 3000 is bound to 127.0.0.1
+    # Refuse to start without an admin password (a compose-level ":?" would break
+    # `docker compose up` even when this profile is inactive).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - '[ -n "$${GF_SECURITY_ADMIN_PASSWORD}" ] || { echo "GRAFANA_ADMIN_PASSWORD must be set" >&2; exit 1; }; exec /run.sh "$$@"'
+      - --
     environment:
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-}
     volumes:
       # One datasource file per profile, always mounted at the same container path
       - ./grafana/provisioning/datasources/victoriametrics.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
       - ./grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_vm_data:/var/lib/grafana
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
     mem_limit: 256m
     cpus: 0.5
     # Loopback-only bind: dashboard reachable from this host, not the LAN
@@ -146,21 +192,36 @@ services:
       - caddy-network
 
   grafana-prom:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     container_name: grafana-prom
     restart: unless-stopped
     profiles: ["observability-prom"]
+    # Refuse to start without an admin password (a compose-level ":?" would break
+    # `docker compose up` even when this profile is inactive).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - '[ -n "$${GF_SECURITY_ADMIN_PASSWORD}" ] || { echo "GRAFANA_ADMIN_PASSWORD must be set" >&2; exit 1; }; exec /run.sh "$$@"'
+      - --
     environment:
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-}
     volumes:
       - ./grafana/provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
       - ./grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_prom_data:/var/lib/grafana
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
     mem_limit: 256m
     cpus: 0.5
     ports:

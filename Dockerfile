@@ -32,7 +32,7 @@ LABEL org.opencontainers.image.description="Production-ready Caddy web server wi
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL maintainer="Miguel Lozano"
 LABEL vendor="Developmi"
-LABEL version="3.7.1"
+LABEL version="3.7.2"
 LABEL waf.coraza.version="2.6.2"
 LABEL waf.owasp-crs.version="4.31.0"
 
@@ -49,9 +49,12 @@ RUN apk upgrade --no-cache
 ARG CORAZA_CONF_SHA256=372f7fde584115d9192d46023e9debd4cd59b62c30e9ca0eddc59bc1d1e63891
 
 # Install dependencies, download CRS and configure WAF in a single layer
+# DL3018 ignored: exact apk revisions rot as Alpine rotates them; the base image is
+# digest-pinned, wget/tar are removed again, and every download is SHA256-verified.
+# hadolint ignore=DL3018
 RUN mkdir -p /etc/caddy/owasp-crs /tmp/downloads && \
     # Ensure wget and tar are available (Alpine base includes them)
-    apk add --no-cache wget=1.25.0-r3 tar=1.35-r5 && \
+    apk add --no-cache wget tar && \
     # Download OWASP CRS v4.31.0 source archive with SHA256 verification
     wget -q -O /tmp/downloads/coreruleset.tar.gz https://github.com/coreruleset/coreruleset/archive/refs/tags/v4.31.0.tar.gz && \
     # Verify SHA256 checksum
@@ -74,8 +77,8 @@ RUN mkdir -p /etc/caddy/owasp-crs /tmp/downloads && \
     test -f /etc/caddy/owasp-crs/crs-setup.conf
 
 ## Adjust permissions for non-privileged caddy user (UID 1337, GID 1337)
-RUN mkdir -p /data/logs && \
-    chown -R 1337:1337 /etc/caddy/owasp-crs /etc/caddy/coraza.conf /data/logs && \
+RUN mkdir -p /data/logs /data/caddy /config/caddy && \
+    chown -R 1337:1337 /etc/caddy/owasp-crs /etc/caddy/coraza.conf /data /config && \
     chmod -R 755 /etc/caddy/owasp-crs && \
     chmod 644 /etc/caddy/coraza.conf
 
@@ -165,7 +168,7 @@ EOF
 # Baked default config, validation, permissions, and release gate
 RUN cp /etc/caddy/Caddyfile.default /etc/caddy/Caddyfile && \
     caddy validate --config /etc/caddy/Caddyfile.default --adapter caddyfile && \
-    chown -R 1337:1337 /data/logs && \
+    chown -R 1337:1337 /data /config && \
     grep -q 'coraza_waf' /etc/caddy/Caddyfile && \
     grep -q 'SecRuleEngine DetectionOnly' /etc/caddy/Caddyfile && \
     grep -q 'SecAuditLog /data/logs/coraza-audit.log' /etc/caddy/Caddyfile && \

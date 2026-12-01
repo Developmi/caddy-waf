@@ -1,0 +1,313 @@
+# Trivy ignore file for EXTERNAL (non-shipped) images - caddy-waf.
+# Used only by `make scan-base` (merged with .trivyignore.yaml); never by scan-image, scan-fs or scan-config.
+# Validated by `make check-exceptions` with the same rules as .trivyignore.yaml.
+vulnerabilities:
+  - id: CVE-2026-105437
+    purls:
+      - "pkg:apk/alpine/git"
+      - "pkg:apk/alpine/git-init-template"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-105437
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-111760
+    purls:
+      - "pkg:apk/alpine/git"
+      - "pkg:apk/alpine/git-init-template"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-111760
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-111943
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+      - "usr/share/grafana/data/plugins-bundled/**"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      - grafana/grafana:13.3.2: bundled datasource plugins; optional observability profile, not in default
+        'docker compose up'; 13.3.2 is the latest release.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-111943
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-114466
+    purls:
+      - "pkg:apk/alpine/git"
+      - "pkg:apk/alpine/git-init-template"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-114466
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-137181
+    paths:
+      - "usr/share/grafana/bin/grafana"
+    statement: |
+      Justification: HIGH, fixed upstream (openfga 1.23.0) but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - grafana/grafana:13.3.2: Go binary embeds openfga v1.18.3; optional observability profile, not in default
+        'docker compose up', bound to 127.0.0.1; no fixed Grafana release as of 2026-12-01 (13.3.2 is the latest).
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-137181
+      Review trigger: new upstream Grafana release that rebuilds with openfga >= 1.23.0, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-21728
+    paths:
+      - "usr/share/grafana/data/plugins-bundled/**"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - grafana/grafana:13.3.2: bundled datasource plugins; optional observability profile, not in default
+        'docker compose up'; 13.3.2 is the latest release.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-21728
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-28377
+    paths:
+      - "usr/share/grafana/data/plugins-bundled/**"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - grafana/grafana:13.3.2: bundled datasource plugins; optional observability profile, not in default
+        'docker compose up'; 13.3.2 is the latest release.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-28377
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-33818
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-33818
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-39821
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-39821
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-46600
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-46600
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-56851
+    paths:
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-56851
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-56853
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-56853
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-56858
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-56858
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-56859
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-56859
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-56860
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-56860
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-56862
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-56862
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-78661
+    paths:
+      - "usr/share/grafana/data/plugins-bundled/**"
+      - "whoami"
+      - "bin/prometheus"
+      - "bin/promtool"
+      - "usr/bin/caddy"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - grafana/grafana:13.3.2: bundled datasource plugins; optional observability profile, not in default
+        'docker compose up'; 13.3.2 is the latest release.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      - prom/prometheus:v3.16.0: optional observability profile, not in default 'docker compose up'; v3.16.0
+        is the latest release, admin port 2019 stays internal-only.
+      - caddy:2.11.9 (final-stage base): golang.org/x/net in the base caddy binary is replaced with v0.62.0 in
+        our final binary (Dockerfile --replace); scan-image of caddy-waf:final is clean.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-78661
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-78667
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+      - "usr/share/grafana/data/plugins-bundled/**"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      - grafana/grafana:13.3.2: bundled datasource plugins; optional observability profile, not in default
+        'docker compose up'; 13.3.2 is the latest release.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-78667
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-78669
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+      - "usr/share/grafana/data/plugins-bundled/**"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      - grafana/grafana:13.3.2: bundled datasource plugins; optional observability profile, not in default
+        'docker compose up'; 13.3.2 is the latest release.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-78669
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-84304
+    paths:
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-84304
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-84445
+    paths:
+      - "whoami"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-84445
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-97031
+    paths:
+      - "usr/bin/xcaddy"
+      - "whoami"
+      - "usr/share/grafana/data/plugins-bundled/**"
+    statement: |
+      Justification: HIGH, fixed upstream but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. Scope:
+      - caddy:2.11.9-builder: build-stage image only (xcaddy toolchain, Go stdlib v1.26.5); not shipped, the
+        final binary is compiled in the builder stage and scanned clean by scan-image.
+      - traefik/whoami:v1.12.0: demo backend (example profile), not the WAF; no newer upstream tag exists.
+      - grafana/grafana:13.3.2: bundled datasource plugins; optional observability profile, not in default
+        'docker compose up'; 13.3.2 is the latest release.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-97031
+      Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
+    expired_at: 2027-02-28

@@ -3,6 +3,43 @@
 All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/)
 
+## [Unreleased]
+
+## [3.7.2] - 2026-12-01
+
+### Upgrade notes
+
+- `GRAFANA_ADMIN_PASSWORD` is now required to start the observability profiles (no `admin` default).
+- Existing `caddy_data` / `caddy_config` volumes created by older images keep root ownership: recreate them or run `chown -R 1337:1337` on them.
+- `make test-security` now requires `IMAGE=<ref>` (no auto-build); `make test` no longer runs lint or Trivy (use `make lint` and `make test-security IMAGE=<ref>`).
+- The Cosign identity for v3.7.2 and later is `build.yml@refs/tags/v*`; releases up to v3.7.1 keep the `docker-build-scan-sign.yml` identity.
+
+### Security
+
+- **Release gate hardening**: the publish job now pushes the multi-arch image by digest only (no tag), Trivy-gates that exact digest (CRITICAL/HIGH, both platforms), generates the SBOM, signs and attests it, runs `cosign verify` / `verify-attestation` bound to this workflow's identity and the GitHub OIDC issuer, and only then applies the release tag with `docker buildx imagetools create`. A failure before the tag leaves an untagged digest in GHCR (unreachable by tag, accepted); the rollback step only fires once the tag exists.
+- **Host-independent Trivy**: `tools/install.sh` no longer symlinks a host `trivy`; `tools/bin/trivy` is always the pinned, checksum-verified binary. `make doctor` now fails on any symlink in `tools/bin/` and when Trivy differs from the pin.
+- **Trivy exceptions**: legacy `.trivyignore` migrated to `.trivyignore.yaml` (justification, owner, upstream URL, `expired_at` 2027-02-28); CI and `make test-security` pass `--ignorefile .trivyignore.yaml`. `TRIVY_EXCEPTION_MAX_DAYS` is 90.
+- **`.dockerignore`**: secrets (`.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, SSH keys, `*.tfstate*`) now match at any depth; `tests/`, `graphify-out/` and `.codegraph/` are excluded from the build context.
+- **Container hardening**: pin the demo backend (`traefik/whoami`) and observability images by digest; Grafana refuses to start without `GRAFANA_ADMIN_PASSWORD` (no `admin` default); harden example-app/Grafana/Prometheus/VictoriaMetrics (read_only, cap_drop ALL, no-new-privileges, pids_limit); add `pids_limit`/`nofile` ulimits to caddy-waf; make `/data` and `/config` writable by UID 1337 so ACME state persists (existing `caddy_data`/`caddy_config` volumes created by older images keep root ownership; recreate them or `chown -R 1337:1337`).
+- **Supply chain**: drop `--ignore-unfixed` from Trivy CI gates; pin cosign, syft, yq and jq in `tools/` with SHA256; fix SECURITY.md cosign identity (tag-based) and add attestation verify examples; add `make check-upstream` and a go-jose v3 reachability analysis (`docs/reachability-cve-2026-116587.md`, accepted risk, expires 2027-02-28).
+
+### Changed
+
+- **CI consolidation**: workflows consolidated into `lint.yml`, `test.yml` and `build.yml` (`build.yml` publishes on tags only) and renamed from `test-waf.yml` / `docker-build-scan-sign.yml`; every CI check runs through Make targets; uv, cosign and syft are pinned and installed from `make tools`; SLSA provenance and tagged-reference verification added; untagged-digest rollback made safer; Dependabot gains grouped uv, Docker Compose and GitHub Actions updates.
+- **Four-layer Trivy gate**: `make test-security IMAGE=<ref>` runs `scan-fs`, `scan-config`, `scan-base` (every external `FROM` and compose image) and `scan-image`, with per-arch SARIF (`SARIF=1`, written to `sarif/`).
+- **Workflow identity**: the Cosign identity is now `build.yml@refs/tags/v*`; releases up to v3.7.1 keep the `docker-build-scan-sign.yml` identity.
+- **Documentation standard**: documentation realigned to the Developmi README standard (section order, badges, Threat model, Rules, Tuning and Verification sections).
+- **Dockerfile and `.env.example`**: drop fragile exact apk version pins; version strings aligned to v3.7.2.
+- **Documentation**: README and CONTRIBUTING license line aligned with MIT (removed "All rights reserved"); badges now dynamic (Version, License, CI from `test.yml`), Maintainer badge removed, Docker badge links to the GHCR package; CRS family count corrected to 14; unbacked marketing claims (size, performance, Kubernetes) rewritten as verifiable facts; stale Caddy version reference removed; release gate and `make check` / `check-exceptions` / `check-dockerignore` / `release-ready` documented.
+- **Digest-matched rollback**: the publish rollback deletes only the package version whose digest equals the run's pushed digest (paginated lookup), never a version matched by tag alone, so a failed re-run cannot remove a good release.
+- **Single Trivy scan per architecture** in the `scan` job: one JSON report per platform, the SARIF is derived with `trivy convert` and the gate runs from the same JSON (same severities and flags as before). Trivy in CI bumped to v0.76.2 to match `tools/versions.mk`.
+- **Non-shipped image exceptions**: dated exceptions (expire 2027-02-28) for the build image, demo backend and optional Grafana/Prometheus live in `.trivyignore.base.yaml`, are merged only by `make scan-base`, and are validated by `make check-exceptions` together with `.trivyignore.yaml`; the shipped image keeps only CVE-2026-116587. `sarif/` is git-ignored.
+- **New Make targets**: `check`, `check-exceptions`, `check-dockerignore` and `release-ready` (`make release-ready IMAGE=<ref>`); `test-security` accepts `IMAGE=` and depends on `check-exceptions`.
+
+### Fixed
+
+- **Documentation drift**: TUNING.md (CRS 4.31.0, Coraza 3.8.1), SECURITY.md, the SOC 2 mapping and the SLSA assessment corrected to match the code and workflows.
+
 ## [3.7.1] - 2026-11-28
 
 ### Changed
@@ -356,6 +393,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 - README.md and README.es.md with setup instructions.
 
 <!-- Version links for Keep a Changelog -->
+[Unreleased]: https://github.com/Developmi/caddy-waf/compare/v3.7.2...HEAD
+[3.7.2]: https://github.com/Developmi/caddy-waf/compare/v3.7.1...v3.7.2
 [3.7.1]: https://github.com/Developmi/caddy-waf/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/Developmi/caddy-waf/compare/v3.6.4...v3.7.0
 [3.6.4]: https://github.com/Developmi/caddy-waf/compare/v3.6.3...v3.6.4

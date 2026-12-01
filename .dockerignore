@@ -1,14 +1,25 @@
 # Git & CI
 .git
+**/.git
 .gitignore
 .github/
 .DS_Store
 Thumbs.db
 
-# Local env files (keep example)
-.env
-.env.*
-!.env.example
+# Secrets, environment & credentials (any depth; keep examples)
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
+**/id_dsa*
+**/*.tfstate*
+**/cosign.key
 
 # Documentation & large artifacts
 README.md
@@ -46,12 +57,76 @@ build/
 .idea/
 
 # Supply chain artifacts (should never be in image builds)
-cosign.key
 *.attestation
 sbom.*.json
 
-# AI Agent artifacts
+# --- Developmi master (dockerignore-master.md) ---
+# Secrets, keys and credentials at any depth (negation after the pattern it overrides)
+**/.envrc
+**/*.env
+!**/*.env.example
+**/*.pub
+**/*.crt
+**/*.cer
+**/*.sops.*
+**/*.vault
+**/age/keys.txt
+**/secrets.auto.tfvars
+inventory/hosts.ini
+
+# Docs, compose and build files at any depth
+*.md
+docker-compose*.yml
+**/Dockerfile*
+**/*.log
+**/logs
+**/tmp
+**/temp
+**/*.bak
+**/*.tmp
+**/*.swp
+**/*~
+**/.DS_Store
+**/Thumbs.db
+
+# Language, runtime and tooling caches at any depth
+**/.venv
+**/.uv
+**/__pycache__
+**/*.py[cod]
+**/*.pyd
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.hypothesis
+**/.tox
+**/.nox
+**/.coverage
+**/.coverage.*
+**/htmlcov
+**/.ipynb_checkpoints
+**/*.egg-info
+**/dist
+**/build
+**/node_modules
+**/.pnpm
+**/.pnpm-store
+**/.terraform
+**/tools/bin
+
+# AI tooling metadata
+odd/
+.engram/
+openspec/
+audit/
+
+# AI agent and code-intelligence artifacts
 .atl*
+graphify-out/
+.codegraph/
+
+# Tests (never part of the image)
+tests/
 
 # Dev tooling
 tools/

@@ -12,6 +12,11 @@ mkdir -p "$BIN"
 : "${GOLANGCI_VERSION:?}"
 : "${GOFTW_VERSION:?}"
 : "${TRIVY_VERSION:?}"
+: "${COSIGN_VERSION:?}"
+: "${SYFT_VERSION:?}"
+: "${YQ_VERSION:?}"
+: "${JQ_VERSION:?}"
+: "${UV_VERSION:?}"
 
 INSTALLED=0
 
@@ -195,16 +200,11 @@ install_golangci() {
 install_trivy() {
     [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/trivy"
 
-    # Check if host already has a functional trivy
-    if command -v trivy >/dev/null 2>&1; then
-        echo "Using host trivy ($(trivy --version 2>/dev/null | head -1))..."
+    # Never reuse a host binary: tools/bin/trivy is always the pinned, verified
+    # artifact. A symlink or a binary at another version is replaced.
+    if [[ -L "$BIN/trivy" ]]; then
         rm -f "$BIN/trivy"
-        ln -sf "$(command -v trivy)" "$BIN/trivy"
-        return
-    fi
-
-    # If host trivy is absent and $BIN/trivy exists, check its version
-    if [[ -e "$BIN/trivy" || -L "$BIN/trivy" ]]; then
+    elif [[ -x "$BIN/trivy" ]]; then
         local current_version
         current_version="$("$BIN/trivy" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "")"
         if [[ "$current_version" == "$TRIVY_VERSION" ]]; then
@@ -243,11 +243,83 @@ install_trivy() {
     rm -rf "$TMP"
 }
 
+# Install a pinned single-file tool (or tarball member) with a version stamp:
+# a missing stamp, a stamp that differs from the pin, a symlink or REINSTALL=1
+# triggers a clean reinstall. Args: tool prefix version url [tar-member]
+install_pinned() {
+    local tool="$1" prefix="$2" version="$3" url="$4" member="${5:-}"
+    local stamp="$BIN/.${tool}.version"
+    [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/$tool" "$stamp"
+    if [[ -L "$BIN/$tool" ]]; then
+        rm -f "$BIN/$tool" "$stamp"
+    elif [[ -x "$BIN/$tool" && -f "$stamp" && "$(head -1 "$stamp")" == "$version" ]]; then
+        return
+    fi
+    rm -f "$BIN/$tool" "$stamp"
+
+    INSTALLED=1
+    echo "Installing ${tool} v${version}..."
+
+    local tmp expected
+    tmp="$(mktemp -d)"
+    download "$url" "$tmp/asset"
+    expected="$(expected_sha "$prefix")"
+    verify_sha256 "$tmp/asset" "$expected"
+
+    if [[ -n "$member" ]]; then
+        tar -xz -C "$tmp" -f "$tmp/asset" "$member"
+        install "$tmp/$member" "$BIN/$tool"
+    else
+        install "$tmp/asset" "$BIN/$tool"
+    fi
+    echo "$version" >"$stamp"
+    rm -rf "$tmp"
+}
+
+install_cosign() {
+    install_pinned cosign COSIGN "$COSIGN_VERSION" \
+        "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-${OS}-${ARCH}"
+}
+
+install_syft() {
+    install_pinned syft SYFT "$SYFT_VERSION" \
+        "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_${OS}_${ARCH}.tar.gz" syft
+}
+
+install_yq() {
+    install_pinned yq YQ "$YQ_VERSION" \
+        "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_${OS}_${ARCH}"
+}
+
+install_jq() {
+    local jq_os="$OS"
+    [[ "$OS" = "darwin" ]] && jq_os=macos
+    install_pinned jq JQ "$JQ_VERSION" \
+        "https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-${jq_os}-${ARCH}"
+}
+
+install_uv() {
+    local target
+    case "$OS-$ARCH" in
+        linux-amd64) target=x86_64-unknown-linux-gnu ;;
+        linux-arm64) target=aarch64-unknown-linux-gnu ;;
+        darwin-amd64) target=x86_64-apple-darwin ;;
+        darwin-arm64) target=aarch64-apple-darwin ;;
+    esac
+    install_pinned uv UV "$UV_VERSION" \
+        "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${target}.tar.gz" "uv-${target}/uv"
+}
+
 install_actionlint
 install_hadolint
 install_golangci
 install_goftw
 install_trivy
+install_cosign
+install_syft
+install_yq
+install_jq
+install_uv
 
 if [[ "$INSTALLED" -eq 1 ]]; then
     echo

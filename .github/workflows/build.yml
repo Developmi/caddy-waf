@@ -1,0 +1,390 @@
+name: build
+
+# Publishing is deliberately TAG-ONLY (v*.*.*): this project releases from reviewed tags,
+# never from pushes to the default branch. Pull requests run the scan job only (no write
+# scope, no registry access). Tests run in test.yml and lint in lint.yml; the publish job
+# verifies that both are green on the tagged commit.
+on:
+  pull_request:          # no branch filter: stacked PRs also get CI
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a publish run mid-flight: it would strand an unscanned digest.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Build and scan
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read           # no write scope: this job is reachable from pull_request
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Install pinned tools
+        run: make tools
+
+      # Registry paths must be lowercase; github.repository keeps the owner's case.
+      - name: Resolve image name
+        id: image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "${GITHUB_OUTPUT}"
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+
+      # Build both published platforms into the local daemon. Nothing reaches the registry here.
+      - name: Build image (linux/amd64, no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: linux/amd64
+          tags: ${{ steps.image.outputs.name }}:scan-amd64
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Build image (linux/arm64, no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: linux/arm64
+          tags: ${{ steps.image.outputs.name }}:scan-arm64
+          labels: ${{ steps.meta.outputs.labels }}
+
+      # One Trivy run per layer and architecture: each gates (--exit-code 1) and writes SARIF
+      # in the same run. The arch-independent layers (fs, config, base) run once, here.
+      - name: Security scans (fs, config, base images, image linux/amd64)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: make test-security SARIF=1 IMAGE="${IMAGE}:scan-amd64" PLATFORM=linux/amd64
+
+      - name: Security scan (image linux/arm64)
+        if: ${{ !cancelled() }}
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: make scan-image SARIF=1 IMAGE="${IMAGE}:scan-arm64" PLATFORM=linux/arm64
+
+      # SARIF is always kept as an artifact. Code scanning upload happens in the push-only
+      # `sarif` job, which holds security-events: write; a pull_request run never gets that scope.
+      - name: Keep SARIF as workflow artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sarif
+          path: sarif
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Open source repository: code scanning is available. Push-only job: `security-events: write`
+  # never reaches a pull_request run.
+  sarif:
+    name: Upload SARIF
+    needs: scan
+    if: ${{ always() && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write   # SARIF upload; push-only job
+    steps:
+      - name: Download SARIF
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sarif
+          path: sarif
+
+      # One upload per file with a unique category per layer and arch: uploads that share
+      # a tool and category can be rejected or replace each other.
+      - name: Upload SARIF (fs)
+        if: ${{ always() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: sarif/scan-fs.sarif
+          category: trivy-scan-fs
+
+      - name: Upload SARIF (config)
+        if: ${{ always() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: sarif/scan-config.sarif
+          category: trivy-scan-config
+
+      # Base image file names derive from the image refs, so they are uploaded as one directory.
+      - name: Upload SARIF (base images)
+        if: ${{ always() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: sarif/base
+          category: trivy-scan-base
+
+      - name: Upload SARIF (image, linux/amd64)
+        if: ${{ always() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: sarif/scan-image-linux-amd64.sarif
+          category: trivy-scan-image-linux-amd64
+
+      - name: Upload SARIF (image, linux/arm64)
+        if: ${{ always() }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: sarif/scan-image-linux-arm64.sarif
+          category: trivy-scan-image-linux-arm64
+
+  # Tag pushes only (a pull_request run never reaches this job). Holds the write scopes a
+  # release needs. Order: push by digest (no tag) -> Trivy gate on that digest -> SBOM ->
+  # sign + attest -> verify -> tags last -> verify the tagged references.
+  publish:
+    name: Push by digest, scan, sign, attest, verify, tag
+    needs: scan
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write          # push to GHCR; delete the untagged digest on rollback
+      id-token: write          # keyless Cosign signing (OIDC)
+      attestations: write      # provenance attestation (actions/attest-build-provenance)
+      checks: read             # read the lint and test check runs of the tagged commit
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Install pinned tools
+        run: make tools
+
+      # Releases stay gated on lint and tests without re-running them here (no check runs in
+      # two workflows): both required checks must be green on the exact tagged commit.
+      - name: Require green lint and test checks on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for check in "lint" "WAF integration tests"; do
+            gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" \
+              | tools/bin/jq -e --arg name "${check}" \
+                '[.check_runs[] | select(.name == $name and .conclusion == "success")] | length > 0' >/dev/null \
+              || { echo "::error::Check '${check}' is not green on ${GITHUB_SHA}; tag the merged commit after CI finished."; exit 1; }
+          done
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "${GITHUB_OUTPUT}"
+
+      # Metadata only computes the tag list and labels. No tag is applied until the digest is verified.
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=ref,event=tag
+
+      # Push BY DIGEST ONLY: no tag exists yet, so nothing pullable by tag is unscanned.
+      - name: Push multi-arch image by digest (no tags)
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Gate the pushed digest itself, per published platform, before signing or tagging.
+      # A failure triggers the rollback step; nothing is signed, attested, or tagged.
+      - name: Scan pushed digest (gate, both platforms)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          rc=0
+          for platform in linux/amd64 linux/arm64; do
+            make scan-image IMAGE="${IMAGE}@${DIGEST}" PLATFORM="${platform}" || rc=1
+          done
+          exit "${rc}"
+
+      # SBOM, signing and verification use the pinned tools from `make tools`
+      # (tools/bin/syft, tools/bin/cosign); no third-party installer actions.
+      - name: Generate SBOM (CycloneDX)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: tools/bin/syft "${IMAGE}@${DIGEST}" -o cyclonedx-json > sbom.cdx.json
+
+      - name: Sign image by digest (keyless)
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: tools/bin/cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Attach SBOM attestation
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          tools/bin/cosign attest --yes \
+            --type cyclonedx \
+            --predicate sbom.cdx.json \
+            "${IMAGE}@${DIGEST}"
+
+      - name: Attest build provenance (SLSA)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      # Identity is bound to this workflow at this ref (github.workflow_ref); any other signer
+      # (another repository, workflow or ref) fails verification.
+      - name: Verify signature and attestations
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          IDENTITY="https://github.com/${WORKFLOW_REF}"
+          ISSUER="https://token.actions.githubusercontent.com"
+          tools/bin/cosign verify \
+            --certificate-identity "${IDENTITY}" --certificate-oidc-issuer "${ISSUER}" \
+            "${IMAGE}@${DIGEST}" > /dev/null
+          tools/bin/cosign verify-attestation --type cyclonedx \
+            --certificate-identity "${IDENTITY}" --certificate-oidc-issuer "${ISSUER}" \
+            "${IMAGE}@${DIGEST}" > /dev/null
+          tools/bin/cosign verify-attestation --type slsaprovenance1 \
+            --certificate-identity "${IDENTITY}" --certificate-oidc-issuer "${ISSUER}" \
+            "${IMAGE}@${DIGEST}" > /dev/null
+
+      # Only now do tags appear, and only on the scanned, signed, attested, verified digest.
+      - name: Create tags on the verified digest
+        id: tag
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          while IFS= read -r tag; do
+            [ -n "${tag}" ] && args+=(-t "${tag}")
+          done <<< "${TAGS}"
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
+
+      # Each tag must resolve to the verified digest and to a signature from this workflow.
+      - name: Verify tagged references
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          while IFS= read -r tag; do
+            [ -z "${tag}" ] && continue
+            tagged="$(docker buildx imagetools inspect "${tag}" --format '{{.Manifest.Digest}}')"
+            if [ "${tagged}" != "${DIGEST}" ]; then
+              echo "::error::Tag ${tag} resolves to ${tagged}, expected ${DIGEST}"
+              exit 1
+            fi
+            tools/bin/cosign verify \
+              --certificate-identity "https://github.com/${WORKFLOW_REF}" \
+              --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+              "${tag}" > /dev/null
+          done <<< "${TAGS}"
+
+      # Before tags exist the pushed digest is untagged. If a step before tagging fails, delete
+      # that untagged digest so it cannot be pulled by digest later. Never runs once the tag step
+      # started: tags then point to a verified digest. Deletes only a version whose name is this
+      # run's digest AND that carries no tag, so an earlier release can never be removed.
+      - name: Roll back untagged digest on pre-tag failure
+        if: ${{ (failure() || cancelled()) && steps.push.outcome == 'success' && steps.tag.outcome == 'skipped' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGES_TOKEN: ${{ secrets.PACKAGES_DELETE_TOKEN }}   # user-owned packages only
+          PACKAGE_VERSION_DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          if [ -z "${PACKAGE_VERSION_DIGEST}" ]; then
+            echo "::error::Rollback failed: PACKAGE_VERSION_DIGEST is empty. Manual operator intervention required." >&2
+            exit 1
+          fi
+          IMAGE="${GITHUB_REPOSITORY#*/}"
+          IMAGE="${IMAGE,,}"
+          # Owner type decides the endpoint and the token: org packages use GITHUB_TOKEN,
+          # user-owned packages cannot (GITHUB_TOKEN gets 403 on /user/packages).
+          OWNER_TYPE=$(gh api "/repos/${GITHUB_REPOSITORY}" --jq .owner.type)
+          if [ "${OWNER_TYPE}" = "Organization" ]; then
+            BASE="/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${IMAGE}/versions"
+          else
+            if [ -z "${PACKAGES_TOKEN}" ]; then
+              echo "::error::Unscanned digest ${PACKAGE_VERSION_DIGEST} stays in the registry (untagged)." >&2
+              echo "::error::User-owned packages need the PACKAGES_DELETE_TOKEN secret to roll back; delete the version manually." >&2
+              exit 1
+            fi
+            export GH_TOKEN="${PACKAGES_TOKEN}"
+            BASE="/user/packages/container/${IMAGE}/versions"
+          fi
+          VERSION_ID=$(gh api --paginate "${BASE}" \
+            --jq ".[] | select(.name == \"${PACKAGE_VERSION_DIGEST}\" and ((.metadata.container.tags // []) | length == 0)) | .id" \
+            | head -n1)
+          if [ -n "${VERSION_ID}" ]; then
+            gh api -X DELETE "${BASE}/${VERSION_ID}"
+            echo "Rolled back untagged package version ${VERSION_ID} (${PACKAGE_VERSION_DIGEST})."
+          else
+            echo "::error::Untagged digest ${PACKAGE_VERSION_DIGEST} not found (or it carries tags). Manual intervention required." >&2
+            exit 1
+          fi
+
+      - name: Build summary
+        if: ${{ success() }}
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          {
+            echo "## Build successful"
+            echo ""
+            echo "**Version:** \`${REF_NAME}\`"
+            echo "**Image:** \`${IMAGE}:${REF_NAME}\`"
+            echo "**Platforms:** \`linux/amd64\`, \`linux/arm64\`"
+            echo "**Digest:** \`${DIGEST}\`"
+            echo ""
+            echo "### Pull command"
+            echo "\`\`\`bash"
+            echo "docker pull ${IMAGE}:${REF_NAME}"
+            echo "\`\`\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
