@@ -8,8 +8,12 @@ vulnerabilities:
       Justification: Go JOSE (HIGH) DoS when parsing JWKs with RSA keys. Upstream
       released v4.1.6+ (v4.1.9 applied via --replace in the Dockerfile), but v3 has no
       patched release (first_patched_version is null). Pinned transitively via
-      smallstep/crypto in the Caddy PKI. Untrusted JWKs are not parsed in standard WAF
+      smallstep/certificates in the Caddy PKI. Untrusted JWKs are not parsed in standard WAF
       operation.
+      Analysis: docs/reachability-cve-2026-116587.md (accepted risk; not_affected not
+      proven: the vulnerable code is linked into the binary).
+      Review trigger: upstream v3 patch, Caddy/smallstep dropping go-jose v3, or
+      enabling acme_server/pki.
       Owner: Miguel Lozano (Developmi)
-      Upstream: https://github.com/go-jose/go-jose/security/advisories
+      Upstream: https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q
     expired_at: 2027-02-28

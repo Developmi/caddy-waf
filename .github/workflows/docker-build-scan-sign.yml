@@ -83,7 +83,6 @@ jobs:
           trivy image \
             --scanners vuln \
             --severity CRITICAL,HIGH \
-            --ignore-unfixed \
             --ignorefile .trivyignore.yaml \
             --skip-version-check \
             --format json \
@@ -92,7 +91,6 @@ jobs:
           trivy image \
             --scanners vuln \
             --severity CRITICAL,HIGH \
-            --ignore-unfixed \
             --ignorefile .trivyignore.yaml \
             --skip-version-check \
             --format json \
@@ -240,7 +238,6 @@ jobs:
               --platform "${platform}" \
               --scanners vuln \
               --severity CRITICAL,HIGH \
-              --ignore-unfixed \
               --ignorefile .trivyignore.yaml \
               --skip-version-check \
               --exit-code 1 \

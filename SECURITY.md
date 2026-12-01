@@ -61,13 +61,27 @@ This project uses:
 - **SLSA provenance**: Build provenance attested via GitHub's attest-build-provenance action.
 - **Multi-arch**: Images built for `linux/amd64` and `linux/arm64`.
 
-Verify the image signature before pulling in production:
+Verify the image signature, the SBOM attestation and the build provenance before pulling in production. Release images are signed by the workflow on the release **tag** (`@refs/tags/vX.Y.Z`), not on `main`, so match the identity with a regular expression:
 
 ```bash
+IMAGE=ghcr.io/developmi/caddy-waf@sha256:<digest>   # or a tag such as :v3.7.1
+IDENTITY='^https://github.com/Developmi/caddy-waf/.github/workflows/docker-build-scan-sign.yml@refs/tags/v.*$'
+ISSUER=https://token.actions.githubusercontent.com
+
+# 1. Cosign keyless signature
 cosign verify \
-  --certificate-identity "https://github.com/Developmi/caddy-waf/.github/workflows/docker-build-scan-sign.yml@refs/heads/main" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  ghcr.io/developmi/caddy-waf@sha256:<digest>
+  --certificate-identity-regexp "$IDENTITY" \
+  --certificate-oidc-issuer "$ISSUER" \
+  "$IMAGE"
+
+# 2. CycloneDX SBOM attestation
+cosign verify-attestation --type cyclonedx \
+  --certificate-identity-regexp "$IDENTITY" \
+  --certificate-oidc-issuer "$ISSUER" \
+  "$IMAGE"
+
+# 3. GitHub build provenance (SLSA)
+gh attestation verify "oci://$IMAGE" --repo Developmi/caddy-waf
 ```
 
 > **Tip:** Use immutable image digests (`@sha256:...`) instead of version tags in production for deterministic deployments.
@@ -278,7 +292,7 @@ The following advisories do not affect this project. Listed for transparency.
 | Advisory | Component | Severity | Status & Assessment |
 |----------|-----------|----------|---------------------|
 | `CVE-2026-116587` | `github.com/go-jose/go-jose/v4` | HIGH | Mitigated: patched to `v4.1.9` via `xcaddy build --replace` in `Dockerfile` (incorporating upstream fixes for GHSA-r39w-98wm-9pp6, GHSA-27pc-rm86-68pq, GHSA-p9j4-2j95-j4rv, GHSA-v6h2-qj3f-2h6v, GHSA-c67m-wr4h-2ccg). |
-| `CVE-2026-116587` | `github.com/go-jose/go-jose/v3` | HIGH | Unpatched upstream (`v3.0.5` is latest; `first_patched_version` is null). Transitive dependency via `smallstep/crypto` in Caddy PKI. Untrusted JWKs are not parsed or accepted in standard WAF reverse-proxy deployment; temporarily suppressed in `.trivyignore.yaml` (validated by `make check-exceptions`, with expiry). |
+| [`CVE-2026-116587`](https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q) (GHSA-mgcc-cww5-fp2q) | `github.com/go-jose/go-jose/v3` | HIGH | Unpatched upstream (`v3.0.5` is latest; `first_patched_version` is null). Compiled into the Caddy binary via Caddy PKI / `smallstep/certificates`. Untrusted JWKs are parsed only by the optional ACME server (`acme_server`/`pki`), which is not enabled in the default deployment. **Accepted risk**, not `not_affected`: see the [reachability analysis](./docs/reachability-cve-2026-116587.md). Suppressed in `.trivyignore.yaml` (validated by `make check-exceptions`). **Expires 2027-02-28.** Owner: Miguel Lozano (Developmi). Review trigger: upstream v3 patch, Caddy/smallstep dropping go-jose v3, enabling `acme_server`, or the expiry date. |
 
 **Resolved in Caddy 2.11.9 (2026-11-16)** — upgrading the Caddy base image to `v2.11.9` resolved 7 security advisories in upstream Caddy:
 
@@ -348,6 +362,19 @@ The following advisories do not affect this project. Listed for transparency.
 | `GHSA-hrxh-6v49-42gf` | google.golang.org/grpc v1.81.0 (embedded in Caddy binary) | grpc v1.82.1 (coraza-caddy v2.6.0) |
 | `CVE-2026-46600` | golang.org/x/net v0.55.0 (embedded in Caddy binary) | x/net v0.56.0 (rebuilt binary) |
 | `CVE-2026-56854` | golang.org/x/crypto v0.52.0 (embedded in Caddy binary) | x/crypto v0.55.0 (rebuilt binary) |
+
+## Maintenance
+
+Dependabot covers the base image, GitHub Actions and the Python tooling. It cannot see the pins that live in `Dockerfile` build arguments and `xcaddy --replace` flags (OWASP CRS version and SHA256, `coraza.conf` SHA256, plugin refs, go-jose and x/net replacements). Check them with the read-only drift report:
+
+```bash
+make check-upstream            # prints PINNED vs LATEST per component, never edits a pin
+STRICT=1 make check-upstream   # exit non-zero on any drift (useful before a release)
+```
+
+It needs an authenticated `gh`. Bump drifted pins in a reviewed pull request; checksum pins (`CRS` tarball, `CORAZA_CONF_SHA256`) must be re-derived from the upstream release, never copied from the drift report.
+
+---
 
 ## Timeline
 

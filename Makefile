@@ -44,6 +44,7 @@ help:
 	@echo "  make check               Pre-push gate (lint + check-exceptions + check-dockerignore; builds nothing)"
 	@echo "  make check-exceptions    Validate .trivyignore.yaml (justification, owner, URL, expiry)"
 	@echo "  make check-dockerignore  Fail if a secret-looking file would reach the build context"
+	@echo "  make check-upstream      Report drift of Dockerfile pins vs latest upstream releases (read-only)"
 	@echo "  make release-ready IMAGE=<ref>  Pre-release gate (doctor + check + test-security on IMAGE)"
 	@echo ""
 
@@ -74,6 +75,26 @@ tools:
 	TRIVY_SHA256_LINUX_ARM64=$(TRIVY_SHA256_LINUX_ARM64) \
 	TRIVY_SHA256_DARWIN_AMD64=$(TRIVY_SHA256_DARWIN_AMD64) \
 	TRIVY_SHA256_DARWIN_ARM64=$(TRIVY_SHA256_DARWIN_ARM64) \
+	COSIGN_VERSION=$(COSIGN_VERSION) \
+	COSIGN_SHA256_LINUX_AMD64=$(COSIGN_SHA256_LINUX_AMD64) \
+	COSIGN_SHA256_LINUX_ARM64=$(COSIGN_SHA256_LINUX_ARM64) \
+	COSIGN_SHA256_DARWIN_AMD64=$(COSIGN_SHA256_DARWIN_AMD64) \
+	COSIGN_SHA256_DARWIN_ARM64=$(COSIGN_SHA256_DARWIN_ARM64) \
+	SYFT_VERSION=$(SYFT_VERSION) \
+	SYFT_SHA256_LINUX_AMD64=$(SYFT_SHA256_LINUX_AMD64) \
+	SYFT_SHA256_LINUX_ARM64=$(SYFT_SHA256_LINUX_ARM64) \
+	SYFT_SHA256_DARWIN_AMD64=$(SYFT_SHA256_DARWIN_AMD64) \
+	SYFT_SHA256_DARWIN_ARM64=$(SYFT_SHA256_DARWIN_ARM64) \
+	YQ_VERSION=$(YQ_VERSION) \
+	YQ_SHA256_LINUX_AMD64=$(YQ_SHA256_LINUX_AMD64) \
+	YQ_SHA256_LINUX_ARM64=$(YQ_SHA256_LINUX_ARM64) \
+	YQ_SHA256_DARWIN_AMD64=$(YQ_SHA256_DARWIN_AMD64) \
+	YQ_SHA256_DARWIN_ARM64=$(YQ_SHA256_DARWIN_ARM64) \
+	JQ_VERSION=$(JQ_VERSION) \
+	JQ_SHA256_LINUX_AMD64=$(JQ_SHA256_LINUX_AMD64) \
+	JQ_SHA256_LINUX_ARM64=$(JQ_SHA256_LINUX_ARM64) \
+	JQ_SHA256_DARWIN_AMD64=$(JQ_SHA256_DARWIN_AMD64) \
+	JQ_SHA256_DARWIN_ARM64=$(JQ_SHA256_DARWIN_ARM64) \
 	./tools/install.sh
 	@echo "✓ Development tools are ready."
 
@@ -93,6 +114,10 @@ doctor:
 	@test -x $(TOOLS)/actionlint -a -x $(TOOLS)/trivy || $(MAKE) --no-print-directory tools
 	@test "$$($(TOOLS)/trivy --version 2>/dev/null | awk 'NR==1{print $$2}')" = "$(TRIVY_VERSION)" \
 		|| { echo "FAIL: $(TOOLS)/trivy is not the pinned $(TRIVY_VERSION) (run 'make reinstall')"; exit 1; }
+	@for t in cosign syft yq jq; do test -x $(TOOLS)/$$t || { echo "FAIL: $(TOOLS)/$$t missing (run 'make tools')"; exit 1; }; done
+	@test "$$(head -1 $(TOOLS)/.cosign.version)" = "$(COSIGN_VERSION)" -a "$$(head -1 $(TOOLS)/.syft.version)" = "$(SYFT_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.yq.version)" = "$(YQ_VERSION)" -a "$$(head -1 $(TOOLS)/.jq.version)" = "$(JQ_VERSION)" \
+		|| { echo "FAIL: cosign/syft/yq/jq stamp differs from the pin (run 'make reinstall')"; exit 1; }
 	@printf "\n"
 	@printf "Development Environment\n"
 	@printf "=======================\n\n"
@@ -106,6 +131,10 @@ doctor:
 	@printf "%-18s %s\n" "zizmor" "$$(uv run zizmor --version | awk '{print $$2}')"
 	@printf "%-18s %s\n" "go-ftw" "$$($(TOOLS)/go-ftw --version 2>/dev/null | head -1 | awk '{print $$3}' || echo 'not installed')"
 	@printf "%-18s %s\n" "trivy" "$$($(TOOLS)/trivy --version 2>/dev/null | head -1 | awk '{print $$2}' || echo 'not installed')"
+	@printf "%-18s %s\n" "cosign" "$$($(TOOLS)/cosign version --json 2>/dev/null | $(TOOLS)/jq -r .gitVersion)"
+	@printf "%-18s %s\n" "syft" "$$($(TOOLS)/syft version 2>/dev/null | awk '/^Version:/{print $$2}')"
+	@printf "%-18s %s\n" "yq" "$$($(TOOLS)/yq --version | awk '{print $$NF}')"
+	@printf "%-18s %s\n" "jq" "$$($(TOOLS)/jq --version)"
 	@echo
 
 .PHONY: lint
@@ -192,13 +221,13 @@ check: lint check-exceptions check-dockerignore
 release-ready: doctor check test-security   # Pre-release gate; pass IMAGE=<ref> (default caddy-waf:local)
 	@echo "✓ Release gate passed for $(IMAGE)."
 
-# Validates .trivyignore.yaml with yq + jq (host binaries; not yet pinned in tools/bin).
-check-exceptions:
+# Validates .trivyignore.yaml with the pinned tools/bin/yq + tools/bin/jq.
+check-exceptions: tools
 	@echo "==> Trivy exceptions"
 	@if [ -f .trivyignore ] && grep -qvE '^[[:space:]]*(#|$$)' .trivyignore; then \
 		echo "FAIL: legacy .trivyignore has entries; migrate them to .trivyignore.yaml"; exit 1; fi
 	@if [ ! -f .trivyignore.yaml ]; then echo "✓ No .trivyignore.yaml (no accepted-risk exceptions)."; exit 0; fi; \
-	out="$$(yq -o=json '.' .trivyignore.yaml | jq -r --argjson max $(TRIVY_EXCEPTION_MAX_DAYS) ' \
+	out="$$($(TOOLS)/yq -o=json '.' .trivyignore.yaml | $(TOOLS)/jq -r --argjson max $(TRIVY_EXCEPTION_MAX_DAYS) ' \
 		(now | strftime("%Y-%m-%d")) as $$today | (now + $$max * 86400 | strftime("%Y-%m-%d")) as $$limit | \
 		[.vulnerabilities[]?, .misconfigurations[]?, .secrets[]?, .licenses[]?] | .[] | \
 		(.id // "") as $$id | (.statement // "") as $$st | ((.expired_at // "") | tostring | .[0:10]) as $$exp | \
@@ -260,3 +289,44 @@ check-dockerignore:
 	test -f .dockerignore || { echo "FAIL: .dockerignore missing"; exit 1; }; \
 	python3 -I -c "$$DOCKERIGNORE_CHECK"
 	@echo "✓ .dockerignore keeps secrets out of the build context."
+
+# --- Upstream drift (read-only) ----------------------------------------------
+# Compares the pins in Dockerfile with the latest upstream releases. Report only:
+# it never edits a pin. Dependabot cannot see these (ARG refs, CRS version/SHA,
+# coraza.conf SHA, xcaddy --replace pins). Needs `gh` (authenticated); STRICT=1
+# makes any drift fail the target.
+define UPSTREAM_CHECK
+set -u
+drift=0
+latest_rel() { gh api "repos/$$1/releases/latest" --jq .tag_name 2>/dev/null; }
+latest_tag() { gh api "repos/$$1/tags?per_page=100" --jq '.[].name' 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | sort -V | tail -1; }
+row() {
+	status=ok
+	if [ -z "$$3" ]; then status="UNKNOWN"; drift=1
+	elif [ "$$2" != "$$3" ]; then status="DRIFT"; drift=1; fi
+	printf '%-22s %-14s %-14s %s\n' "$$1" "$$2" "$$3" "$$status"
+}
+arg() { sed -n "s/^ARG $$1=//p" Dockerfile | head -1; }
+printf '%-22s %-14s %-14s %s\n' COMPONENT PINNED LATEST STATUS
+caddy=$$(sed -n 's/^FROM caddy:\([0-9.]*\)-builder.*/v\1/p' Dockerfile | head -1)
+row caddy "$$caddy" "$$(latest_rel caddyserver/caddy)"
+crs=$$(sed -n 's/.*coreruleset\/archive\/refs\/tags\/\(v[0-9.]*[0-9]\)\.tar.*/\1/p' Dockerfile | head -1)
+row owasp-crs "$$crs" "$$(latest_rel coreruleset/coreruleset)"
+row coraza-caddy "$$(arg CORAZA_CADDY_REF)" "$$(latest_rel corazawaf/coraza-caddy)"
+row caddy-dns/cloudflare "$$(arg CADDY_DNS_CLOUDFLARE_REF)" "$$(latest_tag caddy-dns/cloudflare)"
+rl=$$(arg CADDY_RATELIMIT_REF); head=$$(gh api repos/mholt/caddy-ratelimit/commits/HEAD --jq .sha 2>/dev/null | cut -c1-$${#rl})
+row caddy-ratelimit "$$rl" "$$head"
+row replace:go-jose/v4 "$$(sed -n 's/.*go-jose\/v4=.*@\(v[0-9.]*\).*/\1/p' Dockerfile | head -1)" "$$(latest_rel go-jose/go-jose)"
+row replace:x/net "$$(sed -n 's/.*golang.org\/x\/net=.*@\(v[0-9.]*\).*/\1/p' Dockerfile | head -1)" "$$(latest_tag golang/net)"
+echo
+echo "coraza.conf SHA256 (CORAZA_CONF_SHA256) must be re-derived when coraza-caddy/coraza moves."
+echo "Pins live in Dockerfile; bump them in a reviewed PR, never from this target."
+[ "$$drift" = 0 ] && echo "✓ No upstream drift." || echo "! Upstream drift detected."
+[ "$${STRICT:-0}" = 1 ] && exit $$drift || exit 0
+endef
+export UPSTREAM_CHECK
+
+.PHONY: check-upstream
+check-upstream:   # Report drift of Dockerfile pins vs latest upstream releases (read-only; STRICT=1 fails on drift)
+	@command -v gh >/dev/null || { echo "FAIL: gh (GitHub CLI) is required"; exit 1; }
+	@bash -c "$$UPSTREAM_CHECK"
