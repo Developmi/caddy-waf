@@ -311,3 +311,23 @@ vulnerabilities:
       Upstream: https://nvd.nist.gov/vuln/detail/CVE-2026-97031
       Review trigger: new upstream image release that rebuilds with the fixed dependency, or expiry.
     expired_at: 2027-02-28
+  - id: CVE-2026-124709
+    purls:
+      - "pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&distro=3.24.4"
+      - "pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&distro=3.24.4"
+      - "pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&distro=3.24.3"
+      - "pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&distro=3.24.3"
+    statement: |
+      Justification: HIGH, fixed upstream (openssl 3.5.9-r2) but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. The shipped image runs `apk upgrade` and installs 3.5.9-r2, so
+      scan-image does not need this entry. Scope:
+      - caddy:2.11.9 and caddy:2.11.9-builder: libssl3/libcrypto3 3.5.9-r0 (Alpine 3.24.4); builder stage only for
+        the -builder tag, and the final caddy-waf image is rebuilt with 3.5.9-r2.
+      - grafana/grafana:13.3.2: optional observability profile, not in default 'docker compose up'; 13.3.2 is the
+        latest release.
+      - victoriametrics/victoria-metrics:v1.157.0: optional observability profile (Alpine 3.24.3 base); v1.157.0 is
+        the latest tag.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-124709
+      Review trigger: new upstream image release that rebuilds with openssl >= 3.5.9-r2, or expiry.
+    expired_at: 2027-02-28
