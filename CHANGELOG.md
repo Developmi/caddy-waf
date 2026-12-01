@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+### Changed
+
+- Publish job: the `apk upgrade` layer is cache-busted per run via a new build arg, so each release installs the Alpine patches published that day instead of a cached layer.
+- Upgrade `golang.org/x/net` replace to v0.63.0.
+- Set OCI title, vendor and version labels explicitly (no longer inherited from the base image).
+- systemd unit: added `RestrictAddressFamilies`, `ProtectProc`, `ProcSubset`, `ProtectClock` and `ProtectHostname` hardening directives.
+- `AGENTS.md` drift fixed: lint command, test runner and Trivy ignore files.
+- README: documented that the Caddy base image declares `EXPOSE 2019` and that compose never publishes it.
+
+### Security
+
+- Trivy: the CVE-2026-124709 exception in `.trivyignore.base.yaml` no longer carries the `arch=x86_64` qualifier, so it matches on amd64 and arm64.
+
 ## [3.7.2] - 2026-12-01
 
 ### Upgrade notes

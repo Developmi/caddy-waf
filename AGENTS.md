@@ -14,13 +14,13 @@
 - **Test**: `make test` (WAF integration 122 tests + bare-boot + kernel asserts; no lint, no Trivy) | `make lint` | `make test-security IMAGE=<ref>` (check-exceptions + Trivy scan-fs/scan-config/scan-base/scan-image) | `make release-ready IMAGE=<ref>` | Granular: `make test-baseline`, `make test-evasion`, `make test-hardening`, `make test-crs`, `make test-boot`, `make test-kernel`
 - **Build**: `docker build -t caddy-waf .`
 - **Validate**: `docker compose config`
-- **Lint/Format**: N/A (no app source code)
+- **Lint/Format**: `make lint` (yamllint, actionlint, hadolint, zizmor)
 
 ## SDD Context
 - **CodeGraph indexed**: yes
 - **Graphify indexed**: yes (graphify-out/ present)
 - **Testing framework**: go-ftw integration suite (tests/integration, run via `make test-waf` or `make test`; Trivy layers via `make test-security IMAGE=<ref>`)
-- **Strict TDD**: disabled - no test runner detected
+- **Strict TDD**: disabled - test runner: go-ftw integration suite (`make test`)
 - **Quality tools**: Trivy (container scanning) | Cosign (signing) | Syft (SBOM)
 
 ## Security Posture
@@ -31,7 +31,7 @@
 - **Supply chain**: Cosign keyless signing, Trivy CRITICAL/HIGH gate, SBOM attestations
 - **SHA256 verification**: OWASP CRS tarball (v4.31.0) and coraza.conf (v3.8.1, via `CORAZA_CONF_SHA256` ARG) verified against pinned SHA256 checksums at build time
 - **CVEs resolved**: CVE-2026-27590 (9.1), CVE-2026-27587 (9.1), CVE-2026-27588 (8.8), CVE-2026-30851 (8.8), CVE-2026-52845 (8.1), CVE-2026-27586 (7.5), CVE-2026-52844 (7.5), CVE-2026-27585 (6.5), CVE-2026-27589 (6.1)
-- **Security validation rule**: always contrast the CURRENT date against registered security issues. Validate only OPEN/active advisories (`.trivyignore` entries, SECURITY.md pending sections, base image and dependency versions) — never historical/closed ones unless the user asks. Re-check open advisories on every session and whenever upstream versions move (e.g., pending HIGHs awaiting a newer Caddy release).
+- **Security validation rule**: always contrast the CURRENT date against registered security issues. Validate only OPEN/active advisories (`.trivyignore.yaml` entries for the shipped image, `.trivyignore.base.yaml` for non-shipped external images, SECURITY.md pending sections, base image and dependency versions) — never historical/closed ones unless the user asks. Re-check open advisories on every session and whenever upstream versions move (e.g., pending HIGHs awaiting a newer Caddy release).
 
 ## CI/CD
 - **Workflow**: `build.yml` (job `Build and scan`) - `make test-security` + per-arch `scan-image` → sign → push (multi-arch amd64+arm64, tag-triggered only, release gated on full test + scan passing)
