@@ -72,6 +72,18 @@ Before submitting a PR, run the full test suite:
 make test         # runs lint + WAF integration tests
 ```
 
-The WAF integration tests (`make test-waf`) start a test container with WAF in blocking mode, verify that CRS rules block SQLi, XSS, path traversal, RCE, RFI/SSRF, LFI, header injection and encoding-bypass payloads (122 automated integration cases across baseline, evasion, hardening, and 12 CRS families), and tear down automatically.
+The WAF integration tests (`make test-waf`) start a test container with WAF in blocking mode, verify that CRS rules block SQLi, XSS, path traversal, RCE, RFI/SSRF, LFI, header injection and encoding-bypass payloads (122 automated integration cases across baseline, evasion, hardening, and 14 CRS families), and tear down automatically.
+
+Fast checks that start no containers:
+
+```bash
+make check                        # lint + check-exceptions + check-dockerignore
+make check-exceptions             # validates .trivyignore.yaml (justification, owner, URL, expiry <= 90 days)
+make check-dockerignore           # validates .dockerignore exclusions
+make release-ready IMAGE=<image>  # doctor + check + test-security (maintainers, before tagging)
+make check-upstream               # read-only PINNED vs LATEST drift report (needs gh); STRICT=1 fails on drift
+```
+
+Release tags are applied last: the workflow pushes by digest, gates the digest with Trivy, generates the SBOM, signs, attests and verifies with Cosign, and only then tags the verified digest.
 
 Requires Docker and `make tools` to install `go-ftw` (the OWASP CRS testing framework).

@@ -6,14 +6,14 @@
 
 _Hardened Caddy web server distribution with Coraza WAF and OWASP CRS v4 - tested with 122 integration cases, signed supply chain (Cosign/SLSA), and safe DetectionOnly staged rollout._
 
+[![Version](https://img.shields.io/github/v/tag/Developmi/caddy-waf?style=for-the-badge&label=Version)](https://github.com/Developmi/caddy-waf/tags)
 [![Tech](https://img.shields.io/badge/Caddy_v2.11.9_|_Coraza_v2.6.2-green?style=for-the-badge&logo=caddy&logoColor=white)](https://caddyserver.com)
-[![Docker](https://img.shields.io/badge/Docker_|_READY-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://hub.docker.com)
-[![CI](https://img.shields.io/badge/CI-Passing-brightgreen?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/developmi/caddy-waf/actions)
-[![Supply Chain](https://img.shields.io/badge/Supply_Chain-Cosign_|_Trivy-4A90D9?style=for-the-badge)](https://github.com/developmi/caddy-waf/actions)
-[![Status](https://img.shields.io/badge/Status-Production_Active-brightgreen?style=for-the-badge)](https://github.com/developmi/caddy-waf/pkgs/container/caddy-waf)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
+[![Docker](https://img.shields.io/badge/Docker_|_READY-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/Developmi/caddy-waf/pkgs/container/caddy-waf)
+[![CI](https://img.shields.io/github/actions/workflow/status/Developmi/caddy-waf/test-waf.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/Developmi/caddy-waf/actions/workflows/test-waf.yml)
+[![Supply Chain](https://img.shields.io/badge/Supply_Chain-Cosign_|_Trivy-4A90D9?style=for-the-badge)](https://github.com/Developmi/caddy-waf/actions)
+[![Status](https://img.shields.io/badge/Status-Production_Active-brightgreen?style=for-the-badge)](https://github.com/Developmi/caddy-waf/pkgs/container/caddy-waf)
+[![License](https://img.shields.io/github/license/Developmi/caddy-waf?style=for-the-badge)](LICENSE)
 [![OpenSSF Best Practices](https://img.shields.io/cii/level/15124?style=for-the-badge&label=OPENSSF%20BEST%20PRACTICES)](https://www.bestpractices.dev/projects/15124)
-![Maintainer](https://img.shields.io/badge/Maintainer-Miguel_Lozano_|_Cloud_&_Infrastructure_Engineer-black?style=for-the-badge)
 
 > Curated by [Miguel Lozano](https://developmi.com) • [GitHub](https://github.com/developmi) • [Container Registry](https://github.com/developmi/caddy-waf/pkgs/container/caddy-waf)
 
@@ -43,9 +43,9 @@ _Hardened Caddy web server distribution with Coraza WAF and OWASP CRS v4 - teste
 
 **Problem:** Deploying a web application firewall typically requires weeks of tuning, dedicated appliances, and specialized security expertise. Most WAF solutions block legitimate traffic on day one, disrupting your users and forcing you to disable protections you just deployed.
 
-**This project solves that.** It packages Caddy - the web server with automatic TLS - with Coraza WAF and the OWASP Core Rule Set into a single hardened container. The WAF defaults to **DetectionOnly mode**, giving you a safe observation window before enforcement. It comes preconfigured with OWASP CRS v4.31.0 covering SQL injection, XSS, command injection, and OWASP Top 10 vectors across 12 rule families - allowing you to baseline legitimate application traffic and tune exclusions during observation before enforcing active blocking.
+**This project solves that.** It packages Caddy - the web server with automatic TLS - with Coraza WAF and the OWASP Core Rule Set into a single hardened container. The WAF defaults to **DetectionOnly mode**, giving you a safe observation window before enforcement. It comes preconfigured with OWASP CRS v4.31.0 covering SQL injection, XSS, command injection, and OWASP Top 10 vectors across 14 rule families - allowing you to baseline legitimate application traffic and tune exclusions during observation before enforcing active blocking.
 
-Starting from v3.0.0, the image ships with updated Caddy 2.11.7, official upstream rate limiting and DNS plugins, and native security header support - giving the project full control over maintenance cadence, security patches, and feature development.
+Starting from v3.0.0, the image ships with an updated Caddy core (currently 2.11.9, see the Dockerfile), official upstream rate limiting and DNS plugins, and native security header support - giving the project full control over maintenance cadence, security patches, and feature development.
 
 > [!NOTE]
 > **Independent Distribution:** This repository (`developmi/caddy-waf`) is an independent open-source distribution engineered around OWASP Coraza WAF, OWASP CRS v4, and automated container hardening. It is unaffiliated with and distinct from other community projects with similar naming (such as `fabriziosalmi/caddy-waf`).
@@ -55,23 +55,23 @@ Starting from v3.0.0, the image ships with updated Caddy 2.11.7, official upstre
 #### 🔒 Security First
 - **Non-root execution**: Runs as `caddy` user (UID 1337) - no root privileges
 - **Supply chain security**: Pinned versions, SHA256 verification of OWASP CRS rules, Cosign-signed images, SBOM attestations
-- **Multi-stage builds**: Minimal attack surface, optimized layers
+- **Multi-stage builds**: Builder stage separated from the runtime image; only the compiled binary and configuration are copied
 - **Health monitoring**: Process verification healthcheck at both image and compose level
 - **Structured logging**: JSON logs for SIEM integration
 
 #### 🛡️ WAF Capabilities
-- **Coraza WAF v3.8.1 (via coraza-caddy v2.6.2)**: Modern, high-performance web application firewall engine
-- **OWASP CRS v4.31.0**: Core Rule Set covering SQLi, XSS, RCE, and protocol violations across 12 rule families
+- **Coraza WAF v3.8.1 (via coraza-caddy v2.6.2)**: Web application firewall engine (Go)
+- **OWASP CRS v4.31.0**: Core Rule Set covering SQLi, XSS, RCE, and protocol violations across 14 rule families
 - **DetectionOnly by default**: Mitigates false-positive operational risk during initial rollout
 - **Audit logging**: JSON audit logs to stdout for easy monitoring
 - **Rate limiting**: Built-in and active rate limiting via `mholt/caddy-ratelimit` with reusable snippet and burst test verification
 - **Security headers & CSP**: Automated security header injection (HSTS, nosniff, DENY, Permissions-Policy, and Content Security Policy)
 
-#### 🚀 Production Ready
-- **Optimized Alpine base**: Small footprint (~45MB compressed)
+#### 🚀 Deployment
+- **Alpine base**: Official `caddy` Alpine image pinned by digest
 - **TLS by default**: Automatic Let's Encrypt integration
 - **Multi-architecture**: Supports linux/amd64 and linux/arm64
-- **Cloud-native**: Perfect for Kubernetes, Docker Swarm, and standalone Docker
+- **Container runtimes**: Docker Compose and standalone Docker today; Kubernetes manifests are planned (see [ROADMAP.md](ROADMAP.md))
 - **Bare-metal ready**: Systemd service file included for non-containerized deployments
 
 ---
@@ -233,10 +233,11 @@ volumes:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.7.1` | Caddy WAF image reference |
-| `EXAMPLE_APP_IMAGE` | `containous/whoami:latest` | Demo backend image |
+| `EXAMPLE_APP_IMAGE` | `traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44` | Demo backend image |
 | `SITE_ADDRESS` | `localhost` | Site address/server name used by Caddy |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy backend upstream |
 | `ACME_EMAIL` | (empty) | Email for Let's Encrypt certificates |
+| `GRAFANA_ADMIN_PASSWORD` | (none) | Required only for the observability profiles; Grafana will not start without it |
 
 ### Plugins Included
 - `github.com/corazawaf/coraza-caddy/v2@v2.6.2` - Coraza WAF integration
@@ -337,10 +338,25 @@ make test-waf        # Runs all 122 integration tests + live security header ver
 make test-baseline   # Runs 00-baseline (12 tests: clean traffic + false-positive resilience)
 make test-evasion    # Runs 01-evasion (6 tests: double-encoding, fullwidth, bypass vectors)
 make test-hardening  # Runs 02-hardening (10 tests: .env, .git, .aws, Docker, .sql, .bak + headers)
-make test-crs        # Runs crs/ (94 tests across all 12 OWASP CRS v4.31.0 rule families)
+make test-crs        # Runs crs/ (94 tests across all 14 OWASP CRS v4.31.0 rule families)
 make test-suite SUITE=crs/942-attack-sqli  # Target any specific family or subdirectory
 make test-boot       # Runs bare-boot regression gate (proves baked container boots as UID 1337)
 ```
+
+#### Pre-push and release gates
+
+```bash
+make check                          # lint + check-exceptions + check-dockerignore (no containers started)
+make check-exceptions               # validates .trivyignore.yaml: justification, owner, URL, expiry <= 90 days
+make check-dockerignore             # validates .dockerignore secret and context exclusions
+make release-ready IMAGE=<image>    # doctor + check + test-security against the given image (default caddy-waf:local)
+make check-upstream                 # read-only gh api report of PINNED vs LATEST (Caddy, CRS, coraza-caddy, cloudflare, ratelimit, go-jose v4, x/net replaces); STRICT=1 exits non-zero on drift
+```
+
+> [!NOTE]
+> **Upgrade note (volume ownership):** `/data` and `/config` are now writable by UID 1337 so ACME state persists. Existing `caddy_data` / `caddy_config` volumes created by older images keep root ownership; recreate them or run `chown -R 1337:1337` on them.
+
+On a `v*` tag, `docker-build-scan-sign.yml` publishes in this order: push the multi-arch image by digest only (no tag), Trivy gate (CRITICAL/HIGH) on the pushed digest, SBOM, Cosign sign, attestation and SLSA provenance, `cosign verify` and `verify-attestation`, and only then the release tag is applied to that verified digest.
 
 #### Suite Coverage Matrix (122 Tests)
 
@@ -419,8 +435,8 @@ docker compose --profile observability-prom up -d
 Profile services are **not** started by plain `docker compose up` - default
 behavior is unchanged. Grafana is bound to loopback only (127.0.0.1), with
 anonymous read access so the dashboard opens without login
-(admin UI: `admin` / `admin`, override with `GRAFANA_ADMIN_USER` /
-`GRAFANA_ADMIN_PASSWORD`).
+(admin UI user: `GRAFANA_ADMIN_USER`, default `admin`). `GRAFANA_ADMIN_PASSWORD`
+is **required** for the observability profiles: Grafana refuses to start without it (no default password).
 
 ### How it works
 
@@ -541,8 +557,7 @@ Developmi is an independent security engineering practice by Miguel Lozano (not 
 
 ## 📄 License
 
-Copyright © 2026 Miguel Lozano | Developmi. All rights reserved.
-Licensed under the [MIT License](./LICENSE).
+Copyright © 2026 Miguel Lozano | Developmi. Licensed under the [MIT License](./LICENSE).
 
 ## 🙏 Acknowledgments
 
@@ -557,7 +572,7 @@ Licensed under the [MIT License](./LICENSE).
 
 **Maintained by:** Miguel Lozano | Developmi
 
-- **Role:** Cloud & Infrastructure Engineer | FinOps & Bare Metal Specialist | AI Sovereignty Strategist under NIST/DORA Standards
+- **Role:** Infrastructure & DevSecOps Consultant
 - **Philosophy:** _Security is not a feature; it is the baseline._
 - **Website:** [developmi.com](https://developmi.com)
 - **GitHub:** [developmi](https://github.com/developmi)
@@ -565,4 +580,4 @@ Licensed under the [MIT License](./LICENSE).
 
 ---
 
-© 2026 Miguel Lozano | Developmi. All rights reserved.
+© 2026 Miguel Lozano | Developmi. Licensed under the MIT License.
