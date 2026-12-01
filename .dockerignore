@@ -60,6 +60,66 @@ build/
 *.attestation
 sbom.*.json
 
+# --- Developmi master (dockerignore-master.md) ---
+# Secrets, keys and credentials at any depth (negation after the pattern it overrides)
+**/.envrc
+**/*.env
+!**/*.env.example
+**/*.pub
+**/*.crt
+**/*.cer
+**/*.sops.*
+**/*.vault
+**/age/keys.txt
+**/secrets.auto.tfvars
+inventory/hosts.ini
+
+# Docs, compose and build files at any depth
+*.md
+docker-compose*.yml
+**/Dockerfile*
+**/*.log
+**/logs
+**/tmp
+**/temp
+**/*.bak
+**/*.tmp
+**/*.swp
+**/*~
+**/.DS_Store
+**/Thumbs.db
+
+# Language, runtime and tooling caches at any depth
+**/.venv
+**/.uv
+**/__pycache__
+**/*.py[cod]
+**/*.pyd
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.hypothesis
+**/.tox
+**/.nox
+**/.coverage
+**/.coverage.*
+**/htmlcov
+**/.ipynb_checkpoints
+**/*.egg-info
+**/dist
+**/build
+**/node_modules
+**/.pnpm
+**/.pnpm-store
+**/.terraform
+**/tools/bin
+
+# AI tooling metadata
+odd/
+.engram/
+openspec/
+audit/
+
 # AI agent and code-intelligence artifacts
 .atl*
 graphify-out/
