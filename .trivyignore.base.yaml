@@ -313,10 +313,10 @@ vulnerabilities:
     expired_at: 2027-02-28
   - id: CVE-2026-124709
     purls:
-      - "pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&distro=3.24.4"
-      - "pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&distro=3.24.4"
-      - "pkg:apk/alpine/libssl3@3.5.9-r0?arch=x86_64&distro=3.24.3"
-      - "pkg:apk/alpine/libcrypto3@3.5.9-r0?arch=x86_64&distro=3.24.3"
+      - "pkg:apk/alpine/libssl3@3.5.9-r0?distro=3.24.4"
+      - "pkg:apk/alpine/libcrypto3@3.5.9-r0?distro=3.24.4"
+      - "pkg:apk/alpine/libssl3@3.5.9-r0?distro=3.24.3"
+      - "pkg:apk/alpine/libcrypto3@3.5.9-r0?distro=3.24.3"
     statement: |
       Justification: HIGH, fixed upstream (openssl 3.5.9-r2) but not yet in these third-party images; external
       image, not the shipped caddy-waf image. The shipped image runs `apk upgrade` and installs 3.5.9-r2, so

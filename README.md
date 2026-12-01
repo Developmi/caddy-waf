@@ -403,7 +403,7 @@ is **required** for the observability profiles: Grafana refuses to start without
 Port `2019` (Caddy admin API) is **never published to the host** - the admin
 API can accept config POSTs, so it stays strictly inside the internal Docker
 network. Scraping happens over the `caddy-network` bridge only. Backends
-(VictoriaMetrics:8428, Prometheus:9090) are also internal-only.
+(VictoriaMetrics:8428, Prometheus:9090) are also internal-only. The Caddy base image declares `EXPOSE 2019` and that declaration cannot be unset in a derived image, so `docker-compose.yml` never publishes port 2019 (the declaration alone exposes nothing on the host).
 
 #### Tear down
 
