@@ -52,6 +52,7 @@ help:
 	@echo "  make lint-actions   Lint GitHub Actions workflows"
 	@echo "  make lint-docker    Lint Dockerfile"
 	@echo "  make lint-security  Lint GitHub Actions security"
+	@echo "  make lint-k8s       Lint Kubernetes manifests (kustomize + kubeconform + kube-linter)"
 	@echo ""
 	@echo "Testing"
 	@echo "-------"
@@ -69,6 +70,7 @@ help:
 	@echo "  make test-suite     Run specific test suite (e.g. SUITE=crs/942-attack-sqli)"
 	@echo "  make test-boot      Run bare-boot regression test (baked default as UID 1337)"
 	@echo "  make test-kernel    Run container kernel hardening asserts (UID 1337, CapEff, RO, noexec)"
+	@echo "  make test-k8s       Run Kubernetes tests in ephemeral k3d cluster (k3s + go-ftw + chaos)"
 	@echo "  make test-clean     Clean up leftover test containers"
 	@echo ""
 	@echo "Gates"
@@ -132,6 +134,26 @@ tools:
 	JQ_SHA256_LINUX_ARM64=$(JQ_SHA256_LINUX_ARM64) \
 	JQ_SHA256_DARWIN_AMD64=$(JQ_SHA256_DARWIN_AMD64) \
 	JQ_SHA256_DARWIN_ARM64=$(JQ_SHA256_DARWIN_ARM64) \
+	KUBECONFORM_VERSION=$(KUBECONFORM_VERSION) \
+	KUBECONFORM_SHA256_LINUX_AMD64=$(KUBECONFORM_SHA256_LINUX_AMD64) \
+	KUBECONFORM_SHA256_LINUX_ARM64=$(KUBECONFORM_SHA256_LINUX_ARM64) \
+	KUBECONFORM_SHA256_DARWIN_AMD64=$(KUBECONFORM_SHA256_DARWIN_AMD64) \
+	KUBECONFORM_SHA256_DARWIN_ARM64=$(KUBECONFORM_SHA256_DARWIN_ARM64) \
+	KUBELINTER_VERSION=$(KUBELINTER_VERSION) \
+	KUBELINTER_SHA256_LINUX_AMD64=$(KUBELINTER_SHA256_LINUX_AMD64) \
+	KUBELINTER_SHA256_LINUX_ARM64=$(KUBELINTER_SHA256_LINUX_ARM64) \
+	KUBELINTER_SHA256_DARWIN_AMD64=$(KUBELINTER_SHA256_DARWIN_AMD64) \
+	KUBELINTER_SHA256_DARWIN_ARM64=$(KUBELINTER_SHA256_DARWIN_ARM64) \
+	K3D_VERSION=$(K3D_VERSION) \
+	K3D_SHA256_LINUX_AMD64=$(K3D_SHA256_LINUX_AMD64) \
+	K3D_SHA256_LINUX_ARM64=$(K3D_SHA256_LINUX_ARM64) \
+	K3D_SHA256_DARWIN_AMD64=$(K3D_SHA256_DARWIN_AMD64) \
+	K3D_SHA256_DARWIN_ARM64=$(K3D_SHA256_DARWIN_ARM64) \
+	KUBECTL_VERSION=$(KUBECTL_VERSION) \
+	KUBECTL_SHA256_LINUX_AMD64=$(KUBECTL_SHA256_LINUX_AMD64) \
+	KUBECTL_SHA256_LINUX_ARM64=$(KUBECTL_SHA256_LINUX_ARM64) \
+	KUBECTL_SHA256_DARWIN_AMD64=$(KUBECTL_SHA256_DARWIN_AMD64) \
+	KUBECTL_SHA256_DARWIN_ARM64=$(KUBECTL_SHA256_DARWIN_ARM64) \
 	./tools/install.sh
 	@echo "✓ Development tools are ready."
 
@@ -151,10 +173,12 @@ doctor:
 	@test -x $(TOOLS)/actionlint -a -x $(TOOLS)/trivy || $(MAKE) --no-print-directory tools
 	@test "$$($(TOOLS)/trivy --version 2>/dev/null | awk 'NR==1{print $$2}')" = "$(TRIVY_VERSION)" \
 		|| { echo "FAIL: $(TOOLS)/trivy is not the pinned $(TRIVY_VERSION) (run 'make reinstall')"; exit 1; }
-	@for t in cosign syft yq jq uv; do test -x $(TOOLS)/$$t || { echo "FAIL: $(TOOLS)/$$t missing (run 'make tools')"; exit 1; }; done
+	@for t in cosign syft yq jq uv kubeconform kube-linter k3d kubectl; do test -x $(TOOLS)/$$t || { echo "FAIL: $(TOOLS)/$$t missing (run 'make tools')"; exit 1; }; done
 	@test "$$(head -1 $(TOOLS)/.cosign.version)" = "$(COSIGN_VERSION)" -a "$$(head -1 $(TOOLS)/.syft.version)" = "$(SYFT_VERSION)" \
 		-a "$$(head -1 $(TOOLS)/.yq.version)" = "$(YQ_VERSION)" -a "$$(head -1 $(TOOLS)/.jq.version)" = "$(JQ_VERSION)" -a "$$(head -1 $(TOOLS)/.uv.version)" = "$(UV_VERSION)" \
-		|| { echo "FAIL: cosign/syft/yq/jq stamp differs from the pin (run 'make reinstall')"; exit 1; }
+		-a "$$(head -1 $(TOOLS)/.kubeconform.version)" = "$(KUBECONFORM_VERSION)" -a "$$(head -1 $(TOOLS)/.kube-linter.version)" = "$(KUBELINTER_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.k3d.version)" = "$(K3D_VERSION)" -a "$$(head -1 $(TOOLS)/.kubectl.version)" = "$(KUBECTL_VERSION)" \
+		|| { echo "FAIL: pinned tool stamp differs from the pin (run 'make reinstall')"; exit 1; }
 	@printf "\n"
 	@printf "Development Environment\n"
 	@printf "=======================\n\n"
@@ -172,10 +196,14 @@ doctor:
 	@printf "%-18s %s\n" "syft" "$$($(TOOLS)/syft version 2>/dev/null | awk '/^Version:/{print $$2}')"
 	@printf "%-18s %s\n" "yq" "$$($(TOOLS)/yq --version | awk '{print $$NF}')"
 	@printf "%-18s %s\n" "jq" "$$($(TOOLS)/jq --version)"
+	@printf "%-18s %s\n" "kubeconform" "$$($(TOOLS)/kubeconform -v)"
+	@printf "%-18s %s\n" "kube-linter" "$$($(TOOLS)/kube-linter version)"
+	@printf "%-18s %s\n" "k3d" "$$($(TOOLS)/k3d version | awk '/^k3d version/{print $$3}')"
+	@printf "%-18s %s\n" "kubectl" "$$($(TOOLS)/kubectl version --client -o json | $(TOOLS)/jq -r .clientVersion.gitVersion)"
 	@echo
 
-.PHONY: lint
-lint: tools lint-yaml lint-actions lint-docker lint-security
+.PHONY: lint lint-yaml lint-actions lint-docker lint-security lint-k8s
+lint: tools lint-yaml lint-actions lint-docker lint-security lint-k8s
 	@echo
 	@echo "✓ All lint checks passed."
 
@@ -206,8 +234,21 @@ lint-security:
 	@$(UV) zizmor .
 	@echo "✓ Security lint passed."
 
+K8S_SCHEMA_VERSION := $(patsubst v%,%,$(firstword $(subst -, ,$(K3S_VERSION))))
 
-.PHONY: test test-waf test-baseline test-evasion test-hardening test-crs test-suite test-boot test-kernel test-security test-clean
+.PHONY: lint-k8s
+lint-k8s: tools
+	@echo
+	@echo "==> Kubernetes"
+	@tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	$(TOOLS)/kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/kubernetes/base > "$$tmp/base.yaml"; \
+	$(TOOLS)/kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/kubernetes/overlays/ci > "$$tmp/ci.yaml"; \
+	$(TOOLS)/kubeconform -strict -summary -kubernetes-version $(K8S_SCHEMA_VERSION) "$$tmp/base.yaml" "$$tmp/ci.yaml"; \
+	$(TOOLS)/kube-linter lint --config .kube-linter.yaml "$$tmp/base.yaml" "$$tmp/ci.yaml"
+	@echo "✓ Kubernetes lint passed."
+
+
+.PHONY: test test-waf test-baseline test-evasion test-hardening test-crs test-suite test-boot test-kernel test-k8s test-security test-clean
 # Functional tests only: lint runs in lint.yml and the Trivy layers in build.yml (test-security).
 test: test-waf test-boot test-kernel       # Run functional tests (WAF integration + bare boot + kernel asserts)
 	@echo "✓ All tests passed."
@@ -227,6 +268,10 @@ scan-config: tools                 # Layer 2: Dockerfile, compose and IaC config
 	@echo "==> Trivy layer 2: configuration"
 	@mkdir -p $(SARIF_DIR)
 	@$(CLEAN_ENV) $(TOOLS)/trivy config $(GATE_FLAGS) $(call SARIF_OUT,scan-config) .
+	@tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	$(TOOLS)/kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/kubernetes/base > "$$tmp/base.yaml"; \
+	$(TOOLS)/kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/kubernetes/overlays/ci > "$$tmp/ci.yaml"; \
+	$(CLEAN_ENV) $(TOOLS)/trivy config $(GATE_FLAGS) $(call SARIF_OUT,scan-config-k8s) "$$tmp"
 
 # Layer 3: every external image named in a Dockerfile FROM (ARG defaults resolved,
 # stage aliases and scratch skipped) and every compose `image:` without `build:`.
@@ -320,6 +365,9 @@ test-boot: tools                   # Run bare-boot regression test (baked defaul
 
 test-kernel: tools                 # Run container kernel hardening asserts (UID 1337, CapEff, RO, noexec)
 	@tools/test-hardening.sh
+
+test-k8s: tools                    # Run Kubernetes tests in ephemeral k3d cluster (k3s + go-ftw + chaos)
+	@K3S_VERSION=$(K3S_VERSION) tools/test-k8s.sh
 
 test-clean:                        # Force cleanup any leftover test containers
 	@docker compose -f docker-compose.yml -f docker-compose.test.yml down -v 2>/dev/null || true

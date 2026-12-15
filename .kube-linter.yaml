@@ -1,0 +1,7 @@
+# kube-linter configuration for deploy/kubernetes/
+# Each excluded check must carry an explicit justification.
+checks:
+  exclude:
+    # topologySpreadConstraints on kubernetes.io/hostname with ScheduleAnyway handles
+    # multi-node distribution while still allowing single-node local/lab clusters.
+    - no-anti-affinity
