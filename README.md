@@ -94,7 +94,7 @@ make test   # 122 WAF integration tests + bare-boot + kernel asserts (no lint, n
 
 ```bash
 # 1. Pull the image
-docker pull ghcr.io/developmi/caddy-waf:v3.7.2
+docker pull ghcr.io/developmi/caddy-waf:v3.8.0
 
 # 2. Create the environment file (edit domain, backend and image values)
 cp .env.example .env
@@ -246,10 +246,10 @@ Scan the published image:
 
 ```bash
 # Scan image with Trivy
-docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.7.2
+docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.8.0
 
 # Scan with Docker Scout
-docker scout quickview ghcr.io/developmi/caddy-waf:v3.7.2
+docker scout quickview ghcr.io/developmi/caddy-waf:v3.8.0
 ```
 
 Verify the image signature, SBOM attestation and build provenance with the commands in [Supply chain verification](#supply-chain-verification), and run the 122-case suite with `make test` (see [Tests](#-tests)).
@@ -494,7 +494,7 @@ volumes:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.7.2` | Caddy WAF image reference |
+| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.8.0` | Caddy WAF image reference |
 | `EXAMPLE_APP_IMAGE` | `traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44` | Demo backend image |
 | `SITE_ADDRESS` | `localhost` | Site address/server name used by Caddy |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy backend upstream |

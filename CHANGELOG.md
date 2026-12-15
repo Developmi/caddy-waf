@@ -5,10 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-14
+
 ### Changed
 
 - Publish job: the `apk upgrade` layer is cache-busted per run via a new build arg, so each release installs the Alpine patches published that day instead of a cached layer.
-- Upgrade `golang.org/x/net` replace to v0.63.0.
+- Upgrade `coraza-caddy` plugin from `v2.6.2` to `v2.7.0` (exposes the interrupting rule in error messages and violation logs).
+- Upgrade `GOTOOLCHAIN` from `go1.27.4` to `go1.27.5` and `golang.org/x/net` replace to `v0.63.0`.
+- Upgrade observability Compose images: `victoriametrics/victoria-metrics` `v1.158.0`, `prom/prometheus` `v3.17.0`, and `grafana/grafana` `13.4.0`.
 - Set OCI title, vendor and version labels explicitly (no longer inherited from the base image).
 - systemd unit: added `RestrictAddressFamilies`, `ProtectProc`, `ProcSubset`, `ProtectClock` and `ProtectHostname` hardening directives.
 - `AGENTS.md` drift fixed: lint command, test runner and Trivy ignore files.
@@ -16,7 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ### Security
 
-- Trivy: the CVE-2026-124709 exception in `.trivyignore.base.yaml` no longer carries the `arch=x86_64` qualifier, so it matches on amd64 and arm64.
+- Mitigate `CVE-2026-116591` (HIGH, `github.com/klauspost/compress`) by replacing `github.com/klauspost/compress` with `v1.21.0` in `xcaddy build`.
+- Trivy: the `CVE-2026-124709` exception in `.trivyignore.base.yaml` no longer carries the `arch=x86_64` qualifier, so it matches on amd64 and arm64; added scoped external base-image exceptions for `CVE-2026-107494`, `CVE-2026-140044`, and `CVE-2026-116591`.
 
 ## [3.7.2] - 2026-12-01
 
@@ -406,7 +411,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 - README.md and README.es.md with setup instructions.
 
 <!-- Version links for Keep a Changelog -->
-[Unreleased]: https://github.com/Developmi/caddy-waf/compare/v3.7.2...HEAD
+[Unreleased]: https://github.com/Developmi/caddy-waf/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/Developmi/caddy-waf/compare/v3.7.2...v3.8.0
 [3.7.2]: https://github.com/Developmi/caddy-waf/compare/v3.7.1...v3.7.2
 [3.7.1]: https://github.com/Developmi/caddy-waf/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/Developmi/caddy-waf/compare/v3.6.4...v3.7.0

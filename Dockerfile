@@ -2,13 +2,13 @@
 # caddy:2.11.9-builder pinned to its multi-arch index digest (tag comment for readability)
 FROM caddy:2.11.9-builder@sha256:29f98311e17e583811355fa62cc080f71d6f3aa19cf09a9e1494d30579f8bebf AS builder
 
-ENV GOTOOLCHAIN=go1.27.4
+ENV GOTOOLCHAIN=go1.27.5
 
 # Build args for deterministic plugin references.
-# coraza-caddy: https://github.com/corazawaf/coraza-caddy/releases/tag/v2.6.2
+# coraza-caddy: https://github.com/corazawaf/coraza-caddy/releases/tag/v2.7.0
 # caddy-ratelimit: https://github.com/mholt/caddy-ratelimit (no release tags beyond v0.1.0 - pinned by commit SHA)
 # caddy-dns/cloudflare: https://github.com/caddy-dns/cloudflare/releases/tag/v0.2.4
-ARG CORAZA_CADDY_REF=v2.6.2
+ARG CORAZA_CADDY_REF=v2.7.0
 ARG CADDY_RATELIMIT_REF=5625512
 ARG CADDY_DNS_CLOUDFLARE_REF=v0.2.4
 
@@ -18,7 +18,8 @@ RUN xcaddy build \
     --with github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_REF} \
     --with github.com/caddy-dns/cloudflare@${CADDY_DNS_CLOUDFLARE_REF} \
     --replace golang.org/x/net=golang.org/x/net@v0.63.0 \
-    --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.9
+    --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.9 \
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0
 
 # Final Stage
 # caddy:2.11.9 pinned to its multi-arch index digest (tag comment for readability)
@@ -32,11 +33,11 @@ LABEL org.opencontainers.image.description="Production-ready Caddy web server wi
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL org.opencontainers.image.title="caddy-waf"
 LABEL org.opencontainers.image.vendor="Developmi"
-LABEL org.opencontainers.image.version="3.7.2"
+LABEL org.opencontainers.image.version="3.8.0"
 LABEL maintainer="Miguel Lozano"
 LABEL vendor="Developmi"
-LABEL version="3.7.2"
-LABEL waf.coraza.version="2.6.2"
+LABEL version="3.8.0"
+LABEL waf.coraza.version="2.7.0"
 LABEL waf.owasp-crs.version="4.31.0"
 
 # Copy the custom binary
