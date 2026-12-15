@@ -1,0 +1,13 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: caddy-waf
+  labels:
+    app.kubernetes.io/name: caddy-waf
+    app.kubernetes.io/part-of: caddy-waf
+spec:
+  minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: caddy-waf

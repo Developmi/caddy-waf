@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: caddy-waf
+
+resources:
+  - ../../base
+  - whoami.yaml
+
+configMapGenerator:
+  - name: caddyfile
+    behavior: replace
+    files:
+      - Caddyfile=../../../../tests/Caddyfile.test
+
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: caddy-waf
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1/value
+        value: whoami:80
+      - op: replace
+        path: /spec/template/spec/containers/0/startupProbe/httpGet
+        value:
+          path: /
+          port: http
+      - op: replace
+        path: /spec/template/spec/containers/0/livenessProbe/httpGet
+        value:
+          path: /
+          port: http
