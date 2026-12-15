@@ -29,6 +29,18 @@ Wait for the rollout:
 kubectl -n caddy-waf rollout status deployment/caddy-waf
 ```
 
+### Customizing the Caddyfile
+
+The base ships `Caddyfile.example` as a template (it only reads `ACME_EMAIL`; sites and upstreams are defined inside the Caddyfile). For a real deployment, replace the ConfigMap from your overlay with `configMapGenerator` and `behavior: replace`, just as `overlays/ci` does:
+
+```yaml
+configMapGenerator:
+  - name: caddyfile
+    behavior: replace
+    files:
+      - Caddyfile=Caddyfile.prod
+```
+
 ### Resource Requests & Probes
 
 - **Requests (`100m` CPU, `128Mi` memory)**: Provides sufficient startup headroom for Coraza WAF + OWASP CRS rule compilation without starving multi-replica scheduling on small single-node or 3-node lab clusters, while keeping Compose-equivalent `limits` (`1` CPU, `512Mi` memory).
@@ -38,8 +50,19 @@ kubectl -n caddy-waf rollout status deployment/caddy-waf
 
 ## Limits
 
-1. **Client source IP (`externalTrafficPolicy: Local`)**: `rate_limiting` (`key {remote_host}`) and OWASP CRS IP rules rely on the real client IP. Using `externalTrafficPolicy: Cluster` SNATs traffic to the node IP, collapsing all clients into a single rate-limit bucket and causing false-positive blocks. `externalTrafficPolicy: Local` preserves the client IP, with the consequence that only nodes hosting a `caddy-waf` replica receive traffic (mitigated by `topologySpreadConstraints` across `kubernetes.io/hostname`).
+1. **Client source IP (`externalTrafficPolicy: Local`)**: `rate_limiting` (`key {remote_host}`) and OWASP CRS IP rules rely on the real client IP. Using `externalTrafficPolicy: Cluster` SNATs traffic to the node IP, collapsing all clients into a single rate-limit bucket and causing false-positive blocks. `externalTrafficPolicy: Local` preserves the client IP on ServiceLB/klipper and cloud load balancers; not verifiable in k3d CI (verified in `Developmi/platform-labs` Lab 1), with the consequence that only nodes hosting a `caddy-waf` replica receive traffic (mitigated by `topologySpreadConstraints` across `kubernetes.io/hostname`).
 2. **Per-replica state & TLS**: Rate-limit counters and ACME certificates live in each pod's local memory / `emptyDir` (`/data`). With 2 replicas, the effective rate limit is doubled per client and each pod would independently request ACME certificates. Shared ACME storage is out of scope for this base manifest; for TLS, use `tls internal` in your Caddyfile or mount a TLS certificate `Secret` into `/etc/caddy/` via an overlay.
+3. **ACME blocked by egress policy**: `default-deny-all` blocks outbound `443/TCP`, so the base cannot reach Let's Encrypt / ACME servers even if a real domain is configured. To enable ACME from an overlay, add an egress rule allowing `443/TCP` (for example to `0.0.0.0/0` minus private RFC1918 CIDRs):
+
+   ```yaml
+   - to:
+       - ipBlock:
+           cidr: 0.0.0.0/0
+           except: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+     ports:
+       - port: 443
+         protocol: TCP
+   ```
 
 ## Out of Scope
 
