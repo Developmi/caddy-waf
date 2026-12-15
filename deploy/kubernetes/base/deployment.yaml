@@ -69,10 +69,6 @@ spec:
               containerPort: 2019
               protocol: TCP
           env:
-            - name: SITE_ADDRESS
-              value: "localhost"
-            - name: BACKEND_UPSTREAM
-              value: "example-app:80"
             - name: ACME_EMAIL
               value: ""
           resources:

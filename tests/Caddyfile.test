@@ -1,6 +1,8 @@
 {
     order coraza_waf first
     order rate_limit before basicauth
+    admin 0.0.0.0:2019
+    metrics
     log {
         output stdout
         format json
