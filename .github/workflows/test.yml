@@ -45,3 +45,33 @@ jobs:
           name: go-ftw-report
           path: go-ftw.log
           retention-days: 7
+
+  k8s:
+    name: Kubernetes (k3s) integration tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned tools
+        run: make tools
+
+      - name: Lint Kubernetes manifests and scan rendered config
+        run: |
+          make lint-k8s
+          make scan-config
+
+      - name: Run k3s integration and chaos tests
+        run: |
+          set -o pipefail
+          make test-k8s 2>&1 | tee go-ftw-k8s.log
+
+      - name: Upload k8s test report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-ftw-k8s-report
+          path: go-ftw-k8s.log
+          retention-days: 7
