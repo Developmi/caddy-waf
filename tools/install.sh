@@ -310,6 +310,28 @@ install_uv() {
         "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${target}.tar.gz" "uv-${target}/uv"
 }
 
+install_kubeconform() {
+    install_pinned kubeconform KUBECONFORM "$KUBECONFORM_VERSION" \
+        "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-${OS}-${ARCH}.tar.gz" kubeconform
+}
+
+install_kubelinter() {
+    local kl_arch=""
+    [[ "$ARCH" = "arm64" ]] && kl_arch="_arm64"
+    install_pinned kube-linter KUBELINTER "$KUBELINTER_VERSION" \
+        "https://github.com/stackrox/kube-linter/releases/download/v${KUBELINTER_VERSION}/kube-linter-${OS}${kl_arch}"
+}
+
+install_k3d() {
+    install_pinned k3d K3D "$K3D_VERSION" \
+        "https://github.com/k3d-io/k3d/releases/download/v${K3D_VERSION}/k3d-${OS}-${ARCH}"
+}
+
+install_kubectl() {
+    install_pinned kubectl KUBECTL "$KUBECTL_VERSION" \
+        "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/${OS}/${ARCH}/kubectl"
+}
+
 install_actionlint
 install_hadolint
 install_golangci
@@ -320,6 +342,10 @@ install_syft
 install_yq
 install_jq
 install_uv
+install_kubeconform
+install_kubelinter
+install_k3d
+install_kubectl
 
 if [[ "$INSTALLED" -eq 1 ]]; then
     echo

@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-waf
+  labels:
+    app.kubernetes.io/name: caddy-waf
+    app.kubernetes.io/component: waf
+    app.kubernetes.io/part-of: caddy-waf
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: caddy-waf
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    - name: https
+      port: 443
+      targetPort: https
+      protocol: TCP
+    - name: http3
+      port: 443
+      targetPort: http3
+      protocol: UDP

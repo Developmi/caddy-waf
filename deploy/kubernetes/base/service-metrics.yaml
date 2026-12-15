@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-waf-metrics
+  labels:
+    app.kubernetes.io/name: caddy-waf-metrics
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: caddy-waf
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: caddy-waf
+  ports:
+    - name: metrics
+      port: 2019
+      targetPort: metrics
+      protocol: TCP
