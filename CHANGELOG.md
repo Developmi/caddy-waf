@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+### Added
+
+- Kubernetes Kustomize manifests (`deploy/kubernetes/base/` and `deploy/kubernetes/overlays/ci/`) hardened for Pod Security Admission `restricted`, with default-deny NetworkPolicies, `PodDisruptionBudget`, `externalTrafficPolicy: Local`, and CI verification on `k3d`/`k3s` (`go-ftw` + 30s pod-deletion chaos check).
+- Pinned Kubernetes tooling (`kubeconform` v0.8.0, `kube-linter` v0.8.3, `k3d` v5.9.0, `kubectl` v1.37.4) in `tools/versions.mk` and `tools/install.sh`, plus `lint-k8s`, `test-k8s`, and rendered-manifest scanning in `scan-config`.
+
 ## [3.8.0] - 2026-12-14
 
 ### Changed

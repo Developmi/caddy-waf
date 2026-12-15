@@ -11,10 +11,10 @@
 
 ## Commands
 - **Run**: `docker compose up`
-- **Test**: `make test` (WAF integration 122 tests + bare-boot + kernel asserts; no lint, no Trivy) | `make lint` | `make test-security IMAGE=<ref>` (check-exceptions + Trivy scan-fs/scan-config/scan-base/scan-image) | `make release-ready IMAGE=<ref>` | Granular: `make test-baseline`, `make test-evasion`, `make test-hardening`, `make test-crs`, `make test-boot`, `make test-kernel`
+- **Test**: `make test` (WAF integration 122 tests + bare-boot + kernel asserts; no lint, no Trivy) | `make test-k8s` (ephemeral k3d/k3s + go-ftw + chaos) | `make lint` (`lint-k8s` included) | `make test-security IMAGE=<ref>` (check-exceptions + Trivy scan-fs/scan-config/scan-base/scan-image) | `make release-ready IMAGE=<ref>` | Granular: `make test-baseline`, `make test-evasion`, `make test-hardening`, `make test-crs`, `make test-boot`, `make test-kernel`
 - **Build**: `docker build -t caddy-waf .`
 - **Validate**: `docker compose config`
-- **Lint/Format**: `make lint` (yamllint, actionlint, hadolint, zizmor)
+- **Lint/Format**: `make lint` (yamllint, actionlint, hadolint, zizmor, kubeconform, kube-linter)
 
 ## SDD Context
 - **CodeGraph indexed**: yes
@@ -52,7 +52,7 @@
 ## Key Gotchas
 - Caddyfile is runtime config mounted at `/etc/caddy/Caddyfile:ro`
 - Environment variables drive site address and backend upstream
-- Deployment modes: Docker Compose (default), systemd (bare-metal), Kubernetes (planned)
+- Deployment modes: Docker Compose (default), systemd (bare-metal), Kubernetes (Kustomize base + CI overlay in `deploy/kubernetes/`; HPA/shared ACME planned)
 - `caddy-ratelimit` pinned by commit SHA (no version tags beyond v0.1.0)
 - `caddy-dns/cloudflare` v0.2.4 fixes Cloudflare API token format (`cfut_`) - DO NOT use < v0.2.3 with new tokens
 

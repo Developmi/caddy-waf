@@ -72,7 +72,7 @@ Since v3.0.0 the image is built with xcaddy on a current Caddy core (2.11.9, see
 - **Alpine base**: Official `caddy` Alpine image pinned by digest
 - **TLS**: Automatic Let's Encrypt certificates
 - **Multi-architecture**: linux/amd64 and linux/arm64
-- **Container runtimes**: Docker Compose and standalone Docker today; Kubernetes manifests are planned (see [ROADMAP.md](ROADMAP.md))
+- **Container runtimes**: Docker Compose, standalone Docker, and Kubernetes (Kustomize, tested on k3s in CI)
 - **Bare metal**: A systemd service file is included for non-containerized deployments
 
 ---

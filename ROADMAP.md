@@ -72,7 +72,8 @@ Every completed item links to the exact commit or PR that delivered it — verif
 ## Pending — Next priorities
 
 ### 1. Kubernetes deployment profile
-Production-ready Kubernetes manifests: Deployment, Service, ConfigMap, Ingress, and HPA. The current v3.x releases intentionally focus on Docker Compose and systemd (bare-metal) distributions.
+- **Delivered**: Hardened Kustomize base (`deploy/kubernetes/base/`) and CI overlay (`deploy/kubernetes/overlays/ci/`) tested on k3s in CI — Namespace (PSA `restricted`), ServiceAccount, 2-replica Deployment (digest-pinned, UID 1337, read-only rootfs, `NET_BIND_SERVICE`, PDB, `topologySpreadConstraints`), `LoadBalancer` Service (`externalTrafficPolicy: Local`), metrics Service, and default-deny NetworkPolicies.
+- **Pending**: HPA, Ingress integration, and shared ACME storage across replicas.
 
 ### 2. Performance benchmarks & load testing
 Develop automated, reproducible load testing suites (k6 or Locust) measuring requests/second, p95/p99 latency overhead, and resource consumption comparing raw Caddy vs Caddy + Coraza WAF (PL1 through PL4).
