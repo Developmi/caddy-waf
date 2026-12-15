@@ -331,3 +331,44 @@ vulnerabilities:
       Upstream: https://avd.aquasec.com/nvd/cve-2026-124709
       Review trigger: new upstream image release that rebuilds with openssl >= 3.5.9-r2, or expiry.
     expired_at: 2027-02-28
+  - id: CVE-2026-107494
+    purls:
+      - "pkg:apk/alpine/libssl3@3.5.9-r0?distro=3.24.4"
+      - "pkg:apk/alpine/libcrypto3@3.5.9-r0?distro=3.24.4"
+    statement: |
+      Justification: HIGH, fixed upstream (openssl 3.5.10-r0) but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. The shipped image runs `apk upgrade` and installs 3.5.10-r0, so
+      scan-image does not need this entry. Scope:
+      - caddy:2.11.9 and caddy:2.11.9-builder: libssl3/libcrypto3 3.5.9-r0 (Alpine 3.24.4).
+      - grafana/grafana:13.4.0: optional observability profile, not in default 'docker compose up'.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-107494
+      Review trigger: new upstream image release that rebuilds with openssl >= 3.5.10-r0, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-140044
+    purls:
+      - "pkg:apk/alpine/busybox@1.37.0-r31?distro=3.24.4"
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r31?distro=3.24.4"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r31?distro=3.24.4"
+    statement: |
+      Justification: HIGH, fixed upstream (busybox 1.37.0-r32) but not yet in these third-party images; external
+      image, not the shipped caddy-waf image. The shipped image runs `apk upgrade` and installs 1.37.0-r32, so
+      scan-image does not need this entry. Scope:
+      - caddy:2.11.9 and caddy:2.11.9-builder: busybox 1.37.0-r31 (Alpine 3.24.4).
+      - grafana/grafana:13.4.0: optional observability profile, not in default 'docker compose up'.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-140044
+      Review trigger: new upstream image release that rebuilds with busybox >= 1.37.0-r32, or expiry.
+    expired_at: 2027-02-28
+  - id: CVE-2026-116591
+    paths:
+      - "usr/bin/caddy"
+    statement: |
+      Justification: HIGH, fixed upstream (github.com/klauspost/compress v1.20.2+) but not yet rebuilt in
+      caddy:2.11.9; external base image only, not the shipped caddy-waf image. The shipped binary is compiled
+      in the builder stage with `--replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0`,
+      so scan-image does not need this entry.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-116591
+      Review trigger: new upstream caddy release that rebuilds with klauspost/compress >= v1.20.2, or expiry.
+    expired_at: 2027-02-28
