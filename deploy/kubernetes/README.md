@@ -50,7 +50,7 @@ configMapGenerator:
 
 ## Limits
 
-1. **Client source IP (`externalTrafficPolicy: Local`)**: `rate_limiting` (`key {remote_host}`) and OWASP CRS IP rules rely on the real client IP. Using `externalTrafficPolicy: Cluster` SNATs traffic to the node IP, collapsing all clients into a single rate-limit bucket and causing false-positive blocks. `externalTrafficPolicy: Local` preserves the client IP on ServiceLB/klipper and cloud load balancers; not verifiable in k3d CI (verified in `Developmi/platform-labs` Lab 1), with the consequence that only nodes hosting a `caddy-waf` replica receive traffic (mitigated by `topologySpreadConstraints` across `kubernetes.io/hostname`).
+1. **Client source IP (`externalTrafficPolicy: Local`)**: `rate_limiting` (`key {remote_host}`) and OWASP CRS IP rules rely on the real client IP. Using `externalTrafficPolicy: Cluster` SNATs traffic to the node IP, collapsing all clients into a single rate-limit bucket and causing false-positive blocks. `externalTrafficPolicy: Local` preserves the client IP on ServiceLB/klipper and cloud load balancers; not verifiable in k3d CI (verified on k3s ServiceLB in [platform-labs Lab 1](https://github.com/Developmi/platform-labs/tree/main/labs/01-k3s-hardened): caddy-waf logged `client_ip` = the load generator's address), with the consequence that only nodes hosting a `caddy-waf` replica receive traffic (mitigated by `topologySpreadConstraints` across `kubernetes.io/hostname`).
 2. **Per-replica state & TLS**: Rate-limit counters and ACME certificates live in each pod's local memory / `emptyDir` (`/data`). With 2 replicas, the effective rate limit is doubled per client and each pod would independently request ACME certificates. Shared ACME storage is out of scope for this base manifest; for TLS, use `tls internal` in your Caddyfile or mount a TLS certificate `Secret` into `/etc/caddy/` via an overlay.
 3. **ACME blocked by egress policy**: `default-deny-all` blocks outbound `443/TCP`, so the base cannot reach Let's Encrypt / ACME servers even if a real domain is configured. To enable ACME from an overlay, add an egress rule allowing `443/TCP` (for example to `0.0.0.0/0` minus private RFC1918 CIDRs):
 
@@ -63,6 +63,7 @@ configMapGenerator:
        - port: 443
          protocol: TCP
    ```
+4. **Failure trade-off (measured)**: on an abrupt `kill -9` of the WAF pod on the ingress node under 20 RPS, `Local` failed 14 requests (median of 3) and `Cluster` 3, with ~4–5 s to a new Ready pod; graceful deletes failed 0 in both. See Lab 1 chaos results.
 
 ## Out of Scope
 
