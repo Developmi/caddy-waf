@@ -306,12 +306,19 @@ The following advisories do not affect this project. Listed for transparency.
 
 | Image | CVEs (HIGH) | Justification |
 |-------|-------------|---------------|
-| `caddy:2.11.9-builder` | Go stdlib v1.26.5 in `xcaddy` (`CVE-2026-111943`, `-33818`, `-39821`, `-46600`, `-56853`, `-56858`, `-56859`, `-56860`, `-56862`, `-78667`, `-78669`, `-97031`); Alpine `git` 2.54.0 (`CVE-2026-105437`, `-111760`, `-114466`); `libssl3`/`libcrypto3` 3.5.9-r0 (`CVE-2026-124709`, fixed in 3.5.9-r2) | Build stage only, never shipped; the final binary is built and scanned separately. |
-| `caddy:2.11.9` (final base) | `CVE-2026-78661` (`golang.org/x/net` v0.60.0 in `/usr/bin/caddy`); `libssl3`/`libcrypto3` 3.5.9-r0 (`CVE-2026-124709`, fixed in 3.5.9-r2; `CVE-2026-107494`, fixed in 3.5.10-r0); `busybox` 1.37.0-r31 (`CVE-2026-140044`, fixed in 1.37.0-r32); `klauspost/compress` v1.20.1 (`CVE-2026-116591`, fixed in 1.20.2) | Replaced `x/net` (`v0.63.0`) and `klauspost/compress` (`v1.21.0`) in our final binary; `apk upgrade` updates Alpine packages. |
-| `traefik/whoami:v1.12.0` | Go stdlib, `x/net`, `x/text` (`CVE-2026-56851`), `grpc` (`CVE-2026-84304`, `-84445`) | Demo backend (example profile), not the WAF; no newer tag upstream. |
-| `grafana/grafana:13.4.0` | Optional observability profile, not in the default `docker compose up`; `13.4.0` is the latest release. | See `.trivyignore.base.yaml` for any upstream-unpatched external findings. |
-| `prom/prometheus:v3.17.0` | Clean (0 HIGH/CRITICAL) | Optional observability profile; admin port 2019 stays internal-only. |
-| `victoriametrics/victoria-metrics:v1.158.0` | Clean (0 HIGH/CRITICAL) | Optional observability profile; `v1.158.0` is the latest tag. |
+| `caddy:2.11.9-builder` | Go stdlib v1.26.5/v1.27.4 in `xcaddy` and toolchain (`CVE-2026-111943`, `-33818`, `-39821`, `-46600`, `-56853`, `-56858`, `-56859`, `-56860`, `-56862`, `-78667`, `-78669`, `-97031`, `-97044`, `-97047`, `-97048`, `-97049`, `-97053`); Alpine `git` 2.54.0 (`CVE-2026-105437`, `-111760`, `-114466`); `libssl3`/`libcrypto3` 3.5.9-r0 (`CVE-2026-124709`, fixed in 3.5.9-r2) | Build stage only, never shipped; the final binary is built with `GOTOOLCHAIN=go1.27.5` and scanned separately. |
+| `caddy:2.11.9` (final base) | `golang.org/x/net` v0.60.0 (`CVE-2026-78661`, `-97044`, `-97047`) and Go stdlib v1.27.4 (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) in `/usr/bin/caddy`; `libssl3`/`libcrypto3` 3.5.9-r0 (`CVE-2026-124709`, fixed in 3.5.9-r2; `CVE-2026-107494`, fixed in 3.5.10-r0); `busybox` 1.37.0-r31 (`CVE-2026-140044`, fixed in 1.37.0-r32); `klauspost/compress` v1.20.1 (`CVE-2026-116591`, fixed in 1.20.2) | Replaced `x/net` (`v0.65.0`), `klauspost/compress` (`v1.21.0`), and Go stdlib (`GOTOOLCHAIN=go1.27.5`) in our final binary; `apk upgrade` updates Alpine packages. |
+| `traefik/whoami:v1.12.0` | Go stdlib, `x/net`, `x/text` (`CVE-2026-56851`, `-97044`, `-97047`, `-97048`, `-97049`, `-97053`), `grpc` (`CVE-2026-84304`, `-84445`) | Demo backend (example/CI profile), not the WAF; no newer tag upstream. |
+| `grafana/grafana:13.4.0` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) in binary and bundled plugins | Optional observability profile, not in the default `docker compose up`; `13.4.0` is the latest release. See `.trivyignore.base.yaml`. |
+| `prom/prometheus:v3.17.0` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) | Optional observability profile, not in default `docker compose up`; `v3.17.0` is the latest tag; admin port 2019 stays internal-only. See `.trivyignore.base.yaml`. |
+| `victoriametrics/victoria-metrics:v1.158.0` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) | Optional observability profile, not in default `docker compose up`; `v1.158.0` is the latest tag. See `.trivyignore.base.yaml`. |
+
+**Resolved in x/net v0.65.0 (2026-12-16)** — updating `golang.org/x/net` to `v0.65.0` in the builder stage (alongside `GOTOOLCHAIN=go1.27.5`) resolved 2 HIGH vulnerabilities detected by Trivy in `usr/bin/caddy`:
+
+| Advisory | Component (before) | Fixed by |
+|----------|--------------------|----------|
+| `CVE-2026-97044` ([GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051)) | `golang.org/x/net` v0.63.0 IDNA hostname conversion unbounded DNS label DoS | `golang.org/x/net` v0.65.0 replacement in `xcaddy build` |
+| `CVE-2026-97047` ([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)) | `golang.org/x/net` v0.63.0 HTTP/2 trailer deduplication DoS | `golang.org/x/net` v0.65.0 replacement in `xcaddy build` |
 
 **Resolved in Caddy 2.11.9 (2026-11-16)** — upgrading the Caddy base image to `v2.11.9` resolved 7 security advisories in upstream Caddy:
 
