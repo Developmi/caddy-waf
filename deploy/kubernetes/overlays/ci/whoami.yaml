@@ -15,7 +15,7 @@ metadata:
     app.kubernetes.io/name: whoami
     app.kubernetes.io/part-of: caddy-waf-backend
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: whoami
@@ -84,12 +84,12 @@ metadata:
     app.kubernetes.io/name: whoami
     app.kubernetes.io/part-of: caddy-waf-backend
 spec:
-  type: ClusterIP
+  clusterIP: None
   selector:
     app.kubernetes.io/name: whoami
   ports:
     - name: http
-      port: 80
+      port: 8080
       targetPort: http
       protocol: TCP
 ---

@@ -1,0 +1,96 @@
+{
+    order coraza_waf first
+    order rate_limit before basicauth
+    admin 0.0.0.0:2019
+    metrics
+    log {
+        output stdout
+        format json
+    }
+}
+
+(waf) {
+    coraza_waf {
+        directives `
+            Include /etc/caddy/coraza.conf
+            Include /etc/caddy/owasp-crs/crs-setup.conf
+            Include /etc/caddy/owasp-crs/rules/*.conf
+
+            # Testing mode: WAF blocks to validate CRS rules
+            SecRuleEngine On
+
+            # Audit logging
+            SecAuditEngine RelevantOnly
+            SecAuditLog /dev/stdout
+            SecAuditLogFormat JSON
+        `
+    }
+}
+
+(security_headers) {
+    header {
+        # Information disclosure suppression
+        -Server
+        -X-Powered-By
+        -X-AspNet-Version
+
+        # HTTP Security Headers
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+        X-Permitted-Cross-Domain-Policies "none"
+
+        # Content Security Policy (OWASP secure baseline)
+        Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self';"
+    }
+}
+
+(upstream_resilience) {
+    lb_try_duration 5s
+    lb_try_interval 250ms
+    fail_duration 30s
+    max_fails 1
+
+    transport http {
+        dial_timeout 2s
+        response_header_timeout 30s
+    }
+}
+
+:80 {
+    import waf
+    import security_headers
+
+    # Rate limiting test endpoint: allows 2 requests per 5s window, 3rd triggers 429
+    @rate_limited path /rate-limited
+    rate_limit @rate_limited {
+        zone test_burst {
+            key {remote_host}
+            events 2
+            window 5s
+        }
+    }
+
+    # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
+    @sensitive_paths {
+        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
+    }
+    respond @sensitive_paths "Forbidden" 403
+
+    # Proxied upstream route for failover chaos test (headless Service + dynamic a for pod-level failover)
+    handle /whoami* {
+        reverse_proxy {
+            dynamic a whoami.caddy-waf.svc.cluster.local 8080 {
+                refresh 5s
+            }
+            import upstream_resilience
+        }
+    }
+
+    # Default static OK response for go-ftw integration suite
+    handle {
+        respond "OK" 200
+    }
+}

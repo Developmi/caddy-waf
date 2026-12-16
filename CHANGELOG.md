@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+### Added
+
+- `Caddyfile.example`: added `(upstream_resilience)` snippet (`dial_timeout 2s`, `response_header_timeout 30s`, `lb_try_duration 5s`, `lb_try_interval 250ms`, `fail_duration 30s`, `max_fails 1`) and applied it to the `api.example.com` and `ws.example.com` reverse-proxy examples.
+- `TUNING.md`: added `Upstream failover` under Performance and Limits documenting the Lab 1 experiment 3b hang finding, `(upstream_resilience)` settings, ClusterIP vs. headless `dynamic a` in Kubernetes, and non-idempotent retry limits.
+- `deploy/kubernetes/overlays/ci` and `tools/test-k8s.sh`: added a proxied `/whoami` route using `(upstream_resilience)` and a 30 s upstream failover chaos check during `whoami` pod force-deletion.
+
 ## [3.9.0] - 2026-12-16
 
 ### Security

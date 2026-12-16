@@ -291,6 +291,63 @@ If you do not want to disable response inspection globally for a site, you have 
 
 Measure on your own traffic: CPU-ms per request = pod CPU (mCPU) / achieved RPS
 
+### Upstream failover
+
+By default, Caddy's `reverse_proxy` has no `response_header_timeout`, disables retries (`lb_try_duration` defaults to `0`), disables passive health checks (`fail_duration` defaults to `0`), and uses a `3s` `dial_timeout`. If an upstream host or node disappears silently (no TCP RST), a request routed to it can hang until a downstream or client timeout expires.
+
+#### Lab 1 finding (experiment 3b)
+
+In [platform-labs Lab 1](https://github.com/Developmi/platform-labs/tree/main/labs/01-k3s-hardened) (experiment 3b, abrupt node shutdown via `virsh destroy` for 120 s under 20 RPS through `caddy-waf`, exact figures in the lab's `summary.json`):
+
+- Endpoints on the dead node remained `ready: true` for ~47–50 s until Kubernetes marked the node `NotReady`.
+- A request routed by `caddy-waf` to the pod on the dead node hung for 60 s until the client timeout expired.
+- Remaining requests succeeded only because Caddy's keep-alive connection pool was pinned to the pod on the surviving local node.
+
+#### Recommended `(upstream_resilience)` snippet
+
+`Caddyfile.example` provides an `(upstream_resilience)` snippet that can be imported inside `reverse_proxy` blocks:
+
+```caddyfile
+(upstream_resilience) {
+    lb_try_duration 5s
+    lb_try_interval 250ms
+    fail_duration 30s
+    max_fails 1
+
+    transport http {
+        dial_timeout 2s
+        response_header_timeout 30s
+    }
+}
+```
+
+- `dial_timeout 2s` (default `3s`) bounds TCP connection establishment to an unreachable host.
+- `response_header_timeout 30s` (default: no timeout) bounds how long Caddy waits for response headers after sending the request, well below typical 60 s client/LB timeouts. Raise or override it on routes that legitimately take longer (for example, large report exports or streaming).
+- `lb_try_duration 5s` (default `0`) and `lb_try_interval 250ms` (default `250ms`) retry failed attempts across healthy backends for up to 5 s.
+- `fail_duration 30s` (default `0`, off) and `max_fails 1` (default `1`) enable passive health checks so a failing upstream is ejected for 30 s. `unhealthy_latency` is intentionally omitted from the shared snippet so occasional slow responses do not eject healthy backends; add it per route only when you have a strict latency SLA.
+
+#### Kubernetes: ClusterIP Service vs. headless `dynamic a`
+
+When `reverse_proxy` points to a standard Kubernetes `ClusterIP` Service (a single DNS name / virtual IP), Caddy sees one logical upstream. Passive health checks then mark the **entire Service** unhealthy on failure rather than an individual pod.
+
+For pod-level load balancing and ejection in Kubernetes, expose the backend through a headless Service (`clusterIP: None`) and resolve pod IPs with `dynamic a`:
+
+```caddyfile
+reverse_proxy {
+    dynamic a backend.default.svc.cluster.local 8080 {
+        refresh 10s
+    }
+    import upstream_resilience
+}
+```
+
+`refresh` defaults to `1m` in Caddy; lowering it (for example, `10s`) speeds up convergence when pods are added or removed, subject to CoreDNS caching. Note that Caddy does not run active health checks against dynamic upstreams, and passive health checks work best when the upstream list is relatively stable.
+
+#### What it does not protect
+
+- **Non-idempotent requests after connection establishment**: `lb_retry_match` defaults to `GET` only. If the TCP dial fails, Caddy always retries because no request was sent; if the connection succeeded and the round-trip failed, Caddy does **not** retry `POST`, `PUT`, `DELETE`, or `PATCH` requests (to avoid duplicating mutations). Use `lb_retry_match { method GET HEAD }` if you also want `HEAD` retried on round-trip failure.
+- **Endpoints with legitimately slow first-byte latency**: a route that takes longer than `response_header_timeout` to emit headers will receive `504 Gateway Timeout` unless that route overrides `response_header_timeout`.
+
 ### Notes
 
 - Each higher paranoia level loads additional CRS rules, so rule-processing cost grows with the level. Measure on your own traffic before raising it, and only enable PL3–PL4 if your security requirements justify it.
