@@ -216,6 +216,79 @@ directives `
 `
 ```
 
+### Response body inspection cost
+
+`SecResponseBodyAccess` instructs Coraza to buffer and inspect upstream HTTP response bodies against OWASP CRS outbound rules. The image ships with `SecResponseBodyAccess On` (inherited from Coraza v3.8.1 `coraza.conf-recommended`), and this default is kept intentionally to provide defense in depth against information disclosure.
+
+#### Measurement environment
+
+- **Image & deployment**: `ghcr.io/developmi/caddy-waf:v3.8.0@sha256:43bbf8f9e5251ddc53197ff09e596042b2d20d313436ccc371c6cce920d7e9e0`, deployed with `deploy/kubernetes/base` (commit `3030920`) on `k3s v1.37.3+k3s1`.
+- **Pod & WAF settings**: 1 CPU / 512 MiB pod limit (`GOMAXPROCS=1`, inherited by Go 1.27.5 from the cgroup quota); CRS 4.31.0 at paranoia level 1, `SecRuleEngine On`, `SecResponseBodyLimit 524288` (`ProcessPartial`), and `SecResponseBodyMimeType text/plain text/html text/xml` (image defaults).
+- **Node & backend**: 2 vCPU / 2.5 GiB KVM VM on a 12-thread AMD host; backend is 2 replicas of a real FastAPI application (SOS Animales).
+- **Load profile**: `k6` (`constant-arrival-rate`) from the host across 4 fixed threads, with a traffic mix of 50% `GET /` (27,529-byte HTML), 30% a list endpoint (1,005 bytes), and 20% a second list endpoint (1,319 bytes).
+- **Run methodology**: Fixed 30 RPS, 10 s warmup and 60 s measured, **single diagnostic run per variant** (not multi-run averaged). Pod CPU was read from kubelet (cAdvisor), not from Caddy. Full results with repetitions will be published in `Developmi/platform-labs` (Lab 1).
+
+| Variant | WAF CPU-ms per request | p50 (ms) | p95 (ms) | p99 (ms) |
+| --- | --- | --- | --- | --- |
+| `SecRuleEngine On` (image default) | 25.87 | 41.35 | 86.86 | 236.42 |
+| `On` + `SecResponseBodyAccess Off` | 1.57 | 5.18 | 6.85 | 10.54 |
+| `DetectionOnly` | 19.79 | 41.74 | 84.21 | 106.60 |
+| Caddy without `coraza_waf` (proxy only) | 0.40 | 3.61 | 5.11 | 6.18 |
+| `On`, no backend (`respond "OK" 200`) | 1.21 | 1.55 | 2.11 | 2.59 |
+
+With the default configuration (`On`, same traffic mix, 1 pod with 1 CPU), p95 already rises to 86.86 ms at 30 RPS and reaches 187.11 ms at 40 RPS, while at 10 and 20 RPS p95 stays around 45 ms.
+
+What these numbers show (and what they do not):
+
+- On this traffic mix, response body inspection accounts for the vast majority of WAF CPU cost (25.87 vs. 1.57 CPU-ms per request).
+- `DetectionOnly` is **not** cheap: it evaluates the same rules and only skips blocking.
+- Cost depends on response size and MIME type. A small JSON API does not pay the same cost as a 27 KB HTML page, because `application/json` is not in the default `SecResponseBodyMimeType`.
+- Do not treat these latencies as universal across hardware or conclude that Coraza is slow in general. The portable metric is CPU-ms per request for this environment and traffic mix.
+
+#### What you lose if you turn it off
+
+Disabling response body inspection stops evaluating CRS outbound rules (families 950–959): SQL error leaks, PHP/Java/IIS stack traces, directory listings, web shells in responses, and `outbound_anomaly_score`. Inbound rules (SQLi, XSS, RCE, etc.) remain active.
+
+#### How to turn it off for one site
+
+Place `SecResponseBodyAccess Off` **after** `Include /etc/caddy/coraza.conf` inside that site's `coraza_waf` block (if placed before, the `Include` resets it to `On`). Based on the `(waf)` snippet in `Caddyfile.example`:
+
+```caddyfile
+static.example.com {
+    coraza_waf {
+        directives `
+            # 1. Base Coraza configuration
+            Include /etc/caddy/coraza.conf
+
+            # 2. OWASP CRS setup configuration
+            Include /etc/caddy/owasp-crs/crs-setup.conf
+
+            # 3. OWASP CRS protection rules
+            Include /etc/caddy/owasp-crs/rules/*.conf
+
+            # 4. WAF Engine Mode & per-site response body opt-out
+            # SecResponseBodyAccess Off MUST come after Include /etc/caddy/coraza.conf
+            SecRuleEngine On
+            SecResponseBodyAccess Off
+
+            # 5. Audit logging configuration
+            SecAuditEngine RelevantOnly
+            SecAuditLog /dev/stdout
+            SecAuditLogFormat JSON
+            SecAuditLogParts ABCDEFGHIJKZ
+        `
+    }
+
+    reverse_proxy backend:8080
+}
+```
+
+#### Middle ground
+
+If you do not want to disable response inspection globally for a site, you can keep `SecResponseBodyAccess On` and remove `text/html` from `SecResponseBodyMimeType` on sites serving large, trusted HTML, or keep `SecResponseBodyAccess On` only on API routes. Note that these middle-ground options have not been measured here.
+
+Measure on your own traffic: CPU-ms per request = pod CPU (mCPU) / achieved RPS
+
 ### Notes
 
 - Each higher paranoia level loads additional CRS rules, so rule-processing cost grows with the level. Measure on your own traffic before raising it, and only enable PL3–PL4 if your security requirements justify it.

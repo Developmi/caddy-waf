@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+### Documentation
+
+- `TUNING.md`: added `Response body inspection cost` under Performance and Limits with Lab 1 CPU/latency measurements, outbound rule trade-offs (CRS 950–959), and per-site `SecResponseBodyAccess Off` guidance.
+
 ### Added
 
 - Kubernetes Kustomize manifests (`deploy/kubernetes/base/` and `deploy/kubernetes/overlays/ci/`) hardened for Pod Security Admission `restricted`, with default-deny NetworkPolicies, `PodDisruptionBudget`, `externalTrafficPolicy: Local`, and CI verification on `k3d`/`k3s` (`go-ftw` + 30s pod-deletion chaos check).
