@@ -43,6 +43,9 @@
         directives `
             # 1. Base Coraza configuration
             Include /etc/caddy/coraza.conf
+            # Response body inspection is On by default (from coraza.conf); see
+            # TUNING.md ("Response body inspection cost") for measured CPU cost
+            # and how to set SecResponseBodyAccess Off per site after this Include.
 
             # 2. OWASP CRS setup configuration
             Include /etc/caddy/owasp-crs/crs-setup.conf
