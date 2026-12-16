@@ -111,4 +111,41 @@ if [[ "$FAIL_COUNT" -ne 0 ]]; then
 fi
 
 "$BIN/kubectl" -n caddy-waf rollout status deployment/caddy-waf --timeout=120s
-echo "✓ Kubernetes tests (k3d + PSA restricted + go-ftw + chaos) passed."
+
+echo "=== Running upstream failover chaos check (30s curl loop during whoami force-delete) ==="
+curl -fsS "http://127.0.0.1:${LB_PORT}/whoami" >/dev/null
+WHOAMI_POD="$("$BIN/kubectl" -n caddy-waf get pods -l app.kubernetes.io/name=whoami -o jsonpath='{.items[0].metadata.name}')"
+echo "Force-deleting whoami pod $WHOAMI_POD while polling http://127.0.0.1:${LB_PORT}/whoami for 30s..."
+"$BIN/kubectl" -n caddy-waf delete pod "$WHOAMI_POD" --grace-period=0 --force --wait=false
+
+END_TIME=$((SECONDS + 30))
+UPSTREAM_REQS=0
+UPSTREAM_FAILS=0
+TIMEOUT_COUNT=0
+MAX_LATENCY_MS=0
+while [[ $SECONDS -lt $END_TIME ]]; do
+    RESULT="$(curl -s -o /dev/null -w "%{http_code} %{time_total}" --max-time 15 "http://127.0.0.1:${LB_PORT}/whoami" || echo "000 15.000")"
+    CODE="${RESULT%% *}"
+    TIME_S="${RESULT##* }"
+    LATENCY_MS="$(awk -v t="$TIME_S" 'BEGIN { printf "%d", t * 1000 }')"
+    UPSTREAM_REQS=$((UPSTREAM_REQS + 1))
+    if [[ "$LATENCY_MS" -gt "$MAX_LATENCY_MS" ]]; then
+        MAX_LATENCY_MS="$LATENCY_MS"
+    fi
+    if [[ "$LATENCY_MS" -ge 15000 ]]; then
+        TIMEOUT_COUNT=$((TIMEOUT_COUNT + 1))
+    fi
+    if [[ "$CODE" != "200" ]]; then
+        echo "✗ FAIL: upstream request #$UPSTREAM_REQS returned HTTP $CODE (${LATENCY_MS}ms)"
+        UPSTREAM_FAILS=$((UPSTREAM_FAILS + 1))
+    fi
+    sleep 0.2
+done
+
+echo "Upstream failover loop complete: $UPSTREAM_REQS requests, $UPSTREAM_FAILS non-200s, $TIMEOUT_COUNT timeouts (>=15s), max latency ${MAX_LATENCY_MS}ms."
+if [[ "$TIMEOUT_COUNT" -ne 0 ]] || [[ "$MAX_LATENCY_MS" -gt 5000 ]] || [[ "$UPSTREAM_FAILS" -ne 0 ]]; then
+    exit 1
+fi
+
+"$BIN/kubectl" -n caddy-waf rollout status deployment/whoami --timeout=120s
+echo "✓ Kubernetes tests (k3d + PSA restricted + go-ftw + chaos + upstream failover) passed."

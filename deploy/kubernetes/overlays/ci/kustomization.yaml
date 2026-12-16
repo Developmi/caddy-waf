@@ -11,4 +11,4 @@ configMapGenerator:
   - name: caddyfile
     behavior: replace
     files:
-      - Caddyfile=../../../../tests/Caddyfile.test
+      - Caddyfile=Caddyfile.ci
