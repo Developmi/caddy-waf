@@ -226,21 +226,23 @@ directives `
 - **Pod & WAF settings**: 1 CPU / 512 MiB pod limit (`GOMAXPROCS=1`, inherited by Go 1.27.5 from the cgroup quota); CRS 4.31.0 at paranoia level 1, `SecRuleEngine On`, `SecResponseBodyLimit 524288` (`ProcessPartial`), and `SecResponseBodyMimeType text/plain text/html text/xml` (image defaults).
 - **Node & backend**: 2 vCPU / 2.5 GiB KVM VM on a 12-thread AMD host; backend is 2 replicas of a real FastAPI application (SOS Animales).
 - **Load profile**: `k6` (`constant-arrival-rate`) from the host across 4 fixed threads, with a traffic mix of 50% `GET /` (27,529-byte HTML), 30% a list endpoint (1,005 bytes), and 20% a second list endpoint (1,319 bytes).
-- **Run methodology**: Fixed 30 RPS, 10 s warmup and 60 s measured, **single diagnostic run per variant** (not multi-run averaged). Pod CPU was read from kubelet (cAdvisor), not from Caddy. Full results with repetitions will be published in `Developmi/platform-labs` (Lab 1).
+- **Run methodology**: 1 min warmup + 5 min measured, median of 3 runs per cell, fixed arrival rate of 10, 20 and 30 RPS. Pod CPU was read from kubelet (cAdvisor), not from Caddy.
+- **Lab 1 artifacts**: [Lab 1](https://github.com/Developmi/platform-labs/tree/main/labs/01-k3s-hardened) · [summary.json](https://github.com/Developmi/platform-labs/blob/main/labs/01-k3s-hardened/results/2026-12-16/summary.json) · [raw data release](https://github.com/Developmi/platform-labs/releases/tag/lab-01-2026-12-16)
 
 | Variant | WAF CPU-ms per request | p50 (ms) | p95 (ms) | p99 (ms) |
 | --- | --- | --- | --- | --- |
-| `SecRuleEngine On` (image default) | 25.87 | 41.35 | 86.86 | 236.42 |
-| `On` + `SecResponseBodyAccess Off` | 1.57 | 5.18 | 6.85 | 10.54 |
-| `DetectionOnly` | 19.79 | 41.74 | 84.21 | 106.60 |
-| Caddy without `coraza_waf` (proxy only) | 0.40 | 3.61 | 5.11 | 6.18 |
-| `On`, no backend (`respond "OK" 200`) | 1.21 | 1.55 | 2.11 | 2.59 |
+| Direct to app (no WAF) | — | 3.89 | 5.02 | 6.08 |
+| `DetectionOnly` | 20.85 | 39.10 | 46.08 | 55.71 |
+| `SecRuleEngine On` (image default) | 21.71 | 38.79 | 46.27 | 56.11 |
+| `On` + `SecResponseBodyAccess Off` | 1.70 | 5.01 | 6.55 | 9.01 |
 
-With the default configuration (`On`, same traffic mix, 1 pod with 1 CPU), p95 already rises to 86.86 ms at 30 RPS and reaches 187.11 ms at 40 RPS, while at 10 and 20 RPS p95 stays around 45 ms.
+- Across 10/20/30 RPS, `On` costs 20.60–21.71 CPU-ms/req and `On` + `SecResponseBodyAccess Off` costs 1.60–1.86 (~92 % less).
+- With `SecResponseBodyAccess Off`, one WAF pod sustained 200 RPS at 1.29 CPU-ms/req, p95 7.04 ms (direct to app: 4.27 ms), 0 % CPU throttling.
+- With the default, one pod with 1 CPU reaches its knee near 30 RPS on this traffic mix (p95 77.34 ms at 30 RPS).
 
 What these numbers show (and what they do not):
 
-- On this traffic mix, response body inspection accounts for the vast majority of WAF CPU cost (25.87 vs. 1.57 CPU-ms per request).
+- On this traffic mix, response body inspection accounts for the vast majority of WAF CPU cost (21.71 vs. 1.70 CPU-ms per request at 20 RPS).
 - `DetectionOnly` is **not** cheap: it evaluates the same rules and only skips blocking.
 - Cost depends on response size and MIME type. A small JSON API does not pay the same cost as a 27 KB HTML page, because `application/json` is not in the default `SecResponseBodyMimeType`.
 - Do not treat these latencies as universal across hardware or conclude that Coraza is slow in general. The portable metric is CPU-ms per request for this environment and traffic mix.
@@ -285,7 +287,7 @@ static.example.com {
 
 #### Middle ground
 
-If you do not want to disable response inspection globally for a site, you can keep `SecResponseBodyAccess On` and remove `text/html` from `SecResponseBodyMimeType` on sites serving large, trusted HTML, or keep `SecResponseBodyAccess On` only on API routes. Note that these middle-ground options have not been measured here.
+If you do not want to disable response inspection globally for a site, you have two middle-ground options: (1) keep `SecResponseBodyAccess On` and remove `text/html` from `SecResponseBodyMimeType` on sites serving large, trusted HTML; or (2) turn it off on routes serving large HTML or files and keep it on routes whose errors may leak information (for example, backend error pages), noting that JSON is only inspected if `application/json` is added to `SecResponseBodyMimeType`. Note that these middle-ground options have not been measured here.
 
 Measure on your own traffic: CPU-ms per request = pod CPU (mCPU) / achieved RPS
 

@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 ### Documentation
 
 - `TUNING.md`: added `Response body inspection cost` under Performance and Limits with Lab 1 CPU/latency measurements, outbound rule trade-offs (CRS 950–959), and per-site `SecResponseBodyAccess Off` guidance.
+- `TUNING.md` updated with repeated Lab 1 medians and corrected middle-ground guidance; `deploy/kubernetes/README.md` updated with Lab 1 source-IP verification and measured failure trade-off, both linked to [platform-labs Lab 1](https://github.com/Developmi/platform-labs/tree/main/labs/01-k3s-hardened).
 
 ### Added
 
