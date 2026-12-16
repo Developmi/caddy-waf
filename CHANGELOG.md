@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-16
+
+### Security
+
+- Mitigate `CVE-2026-97044` (`GO-2026-7051`) and `CVE-2026-97047` (`GO-2026-7052`) (HIGH, `golang.org/x/net`) by bumping the `golang.org/x/net` replacement from `v0.63.0` to `v0.65.0` in `xcaddy build`.
+- Trivy: add scoped external base-image exceptions in `.trivyignore.base.yaml` for `CVE-2026-97044`, `CVE-2026-97047`, `CVE-2026-97048`, `CVE-2026-97049`, and `CVE-2026-97053` across external non-shipped images (expiry `2027-03-16`).
+
 ### Documentation
 
 - `TUNING.md`: added `Response body inspection cost` under Performance and Limits with Lab 1 CPU/latency measurements, outbound rule trade-offs (CRS 950–959), and per-site `SecResponseBodyAccess Off` guidance.
@@ -421,7 +428,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 - README.md and README.es.md with setup instructions.
 
 <!-- Version links for Keep a Changelog -->
-[Unreleased]: https://github.com/Developmi/caddy-waf/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/Developmi/caddy-waf/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/Developmi/caddy-waf/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/Developmi/caddy-waf/compare/v3.7.2...v3.8.0
 [3.7.2]: https://github.com/Developmi/caddy-waf/compare/v3.7.1...v3.7.2
 [3.7.1]: https://github.com/Developmi/caddy-waf/compare/v3.7.0...v3.7.1
