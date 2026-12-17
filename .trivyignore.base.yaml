@@ -504,3 +504,22 @@ vulnerabilities:
       Upstream: https://pkg.go.dev/vuln/GO-2026-7049
       Review trigger: new upstream image releases rebuilt with Go >= 1.26.12 / 1.27.5, or expiry.
     expired_at: 2027-03-16
+  - id: CVE-2026-97050
+    paths:
+      - "usr/bin/caddy"
+      - "usr/share/grafana/bin/grafana"
+      - "usr/share/grafana/data/plugins-bundled/**"
+      - "bin/prometheus"
+      - "bin/promtool"
+      - "victoria-metrics-prod"
+    statement: |
+      Justification: HIGH, fixed upstream (Go 1.27.5 stdlib) but not yet in these third-party images;
+      external images only, not the shipped caddy-waf image. The shipped caddy-waf binary is compiled with
+      GOTOOLCHAIN=go1.27.5, so scan-image does not report this finding. Scope:
+      - caddy:2.11.9: /usr/bin/caddy (Go v1.27.3) is overwritten by our compiled binary.
+      - grafana/grafana:13.4.0, prom/prometheus:v3.17.0, victoriametrics/victoria-metrics:v1.158.0: optional
+        observability profile, not in default 'docker compose up'; all on latest upstream tags.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-97050
+      Review trigger: new upstream image releases rebuilt with Go >= 1.27.5, or expiry.
+    expired_at: 2027-03-17
