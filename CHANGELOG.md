@@ -11,6 +11,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 - `TUNING.md`: added `Upstream failover` under Performance and Limits documenting the Lab 1 experiment 3b hang finding, `(upstream_resilience)` settings, ClusterIP vs. headless `dynamic a` in Kubernetes, and non-idempotent retry limits.
 - `deploy/kubernetes/overlays/ci` and `tools/test-k8s.sh`: added a proxied `/whoami` route using `(upstream_resilience)` and a 30 s upstream failover chaos check during `whoami` pod force-deletion.
 
+### Changed
+
+- Kubernetes manifests now pin the signed v3.9.0 image by digest.
+
 ## [3.9.0] - 2026-12-16
 
 ### Security
