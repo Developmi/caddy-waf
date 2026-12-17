@@ -1,6 +1,6 @@
 # Build Stage
 # caddy:2.11.9-builder pinned to its multi-arch index digest (tag comment for readability)
-FROM caddy:2.11.9-builder@sha256:29f98311e17e583811355fa62cc080f71d6f3aa19cf09a9e1494d30579f8bebf AS builder
+FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS builder
 
 ENV GOTOOLCHAIN=go1.27.5
 
