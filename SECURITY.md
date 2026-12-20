@@ -64,7 +64,7 @@ This project uses:
 Verify the image signature, the SBOM attestation and the build provenance before pulling in production. Release images are signed by the `build.yml` workflow on the release **tag** (`@refs/tags/vX.Y.Z`), not on `main`, so match the identity with a regular expression:
 
 ```bash
-IMAGE=ghcr.io/developmi/caddy-waf@sha256:<digest>   # or a tag such as :v3.8.0
+IMAGE=ghcr.io/developmi/caddy-waf@sha256:<digest>   # or a tag such as :v3.9.1
 IDENTITY='^https://github\.com/Developmi/caddy-waf/\.github/workflows/build\.yml@refs/tags/v.*$'
 ISSUER=https://token.actions.githubusercontent.com
 
