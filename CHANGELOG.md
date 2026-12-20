@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+## [3.9.1] - 2026-12-20
+
+### Security
+
+- Rebuild with refreshed Alpine 3.24 packages (`APK_REFRESH`) to upgrade `busybox`, `busybox-binsh`, and `ssl_client` from `1.37.0-r34` to `1.37.0-r35+`, resolving `CVE-2026-124747` (HIGH) in the shipped image.
+- Trivy: add scoped external base-image exceptions in `.trivyignore.base.yaml` for `CVE-2026-124747` and `CVE-2026-38754` (HIGH, Alpine `busybox`) across non-shipped external images (`caddy:2.11.9-builder`, `caddy:2.11.9`, `grafana/grafana:13.4.0`, `victoriametrics/victoria-metrics:v1.158.0`), expiring `2027-01-19`.
+
 ### Added
 
 - `Caddyfile.example`: added `(upstream_resilience)` snippet (`dial_timeout 2s`, `response_header_timeout 30s`, `lb_try_duration 5s`, `lb_try_interval 250ms`, `fail_duration 30s`, `max_fails 1`) and applied it to the `api.example.com` and `ws.example.com` reverse-proxy examples.
@@ -13,7 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ### Changed
 
-- Kubernetes manifests now pin the signed v3.9.0 image by digest.
+- Kubernetes manifests now pin the signed v3.9.0 image by digest (to be updated to v3.9.1 digest after release publish).
+- Bumped version references to `3.9.1` / `v3.9.1` across `Dockerfile`, `docker-compose.yml`, `.env.example`, `pyproject.toml`, `uv.lock`, `README.md`, `docs/deployment-checklist.md`, `AGENTS.md`, and `SECURITY.md`.
 
 ## [3.9.0] - 2026-12-16
 

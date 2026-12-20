@@ -523,3 +523,32 @@ vulnerabilities:
       Upstream: https://avd.aquasec.com/nvd/cve-2026-97050
       Review trigger: new upstream image releases rebuilt with Go >= 1.27.5, or expiry.
     expired_at: 2027-03-17
+  - id: CVE-2026-124747
+    statement: |
+      Justification: HIGH, Alpine busybox heap buffer overflow in wget FTP resume (fixed in
+      busybox 1.37.0-r35 on Alpine 3.24 and 1.38.0-r12 on Alpine 3.25), not yet baked into
+      third-party base images. External non-shipped images only: the shipped caddy-waf image
+      runs 'apk upgrade --no-cache' with per-run APK_REFRESH and is verified clean by
+      make scan-image (no entry in .trivyignore.yaml). Scope:
+      - caddy:2.11.9-builder (1.37.0-r31): build-stage only; never shipped.
+      - caddy:2.11.9 (1.37.0-r31): upgraded to >= 1.37.0-r35 during image build.
+      - grafana/grafana:13.4.0 (1.37.0-r31): optional observability profile; latest upstream tag.
+      - victoriametrics/victoria-metrics:v1.158.0 (1.38.0-r9): optional observability profile; latest upstream tag.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-124747
+      Review trigger: upstream image rebuilds with busybox >= 1.37.0-r35 / 1.38.0-r12, or expiry.
+    expired_at: 2027-01-19
+  - id: CVE-2026-38754
+    statement: |
+      Justification: HIGH, Alpine busybox DoS via heap overflow in ifsbreakup() (fixed in
+      busybox 1.37.0-r33 on Alpine 3.24), not yet baked into third-party base images.
+      External non-shipped images only: the shipped caddy-waf image runs 'apk upgrade --no-cache'
+      with per-run APK_REFRESH and is verified clean by make scan-image (no entry in
+      .trivyignore.yaml). Scope:
+      - caddy:2.11.9-builder (1.37.0-r31): build-stage only; never shipped.
+      - caddy:2.11.9 (1.37.0-r31): upgraded to >= 1.37.0-r35 during image build.
+      - grafana/grafana:13.4.0 (1.37.0-r31): optional observability profile; latest upstream tag.
+      Owner: Miguel Lozano (Developmi)
+      Upstream: https://avd.aquasec.com/nvd/cve-2026-38754
+      Review trigger: upstream image rebuilds with busybox >= 1.37.0-r33, or expiry.
+    expired_at: 2027-01-19
