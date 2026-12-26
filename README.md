@@ -4,7 +4,7 @@
 
 # Caddy WAF | Developmi
 
-_Caddy distribution with the Coraza WAF engine and OWASP CRS v4.32.0 for operators who place a web application behind a reverse proxy. It ships in DetectionOnly mode, has 122 integration test cases, and publishes Cosign-signed images._
+_Caddy distribution with the Coraza WAF engine and OWASP CRS v4.32.0 for operators who place a web application behind a reverse proxy. It ships in DetectionOnly mode, has 127 integration test cases, and publishes Cosign-signed images._
 
 [![Version](https://img.shields.io/github/v/tag/Developmi/caddy-waf?sort=semver&style=for-the-badge&label=Version)](https://github.com/Developmi/caddy-waf/tags)
 [![Caddy](https://img.shields.io/badge/Caddy-2.11.9-1F88C0?style=for-the-badge&logo=caddy&logoColor=white)](https://caddyserver.com)
@@ -87,14 +87,14 @@ Since v3.0.0 the image is built with xcaddy on a current Caddy core (2.11.9, see
 ### One command
 
 ```bash
-make test   # 122 WAF integration tests + bare-boot + kernel asserts (no lint, no Trivy)
+make test   # 127 WAF integration tests + bare-boot + kernel asserts (no lint, no Trivy)
 ```
 
 ### Step by step
 
 ```bash
 # 1. Pull the image
-docker pull ghcr.io/developmi/caddy-waf:v3.9.1
+docker pull ghcr.io/developmi/caddy-waf:v3.10.0
 
 # 2. Create the environment file (edit domain, backend and image values)
 cp .env.example .env
@@ -246,13 +246,13 @@ Scan the published image:
 
 ```bash
 # Scan image with Trivy
-docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.9.1
+docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.10.0
 
 # Scan with Docker Scout
-docker scout quickview ghcr.io/developmi/caddy-waf:v3.9.1
+docker scout quickview ghcr.io/developmi/caddy-waf:v3.10.0
 ```
 
-Verify the image signature, SBOM attestation and build provenance with the commands in [Supply chain verification](#supply-chain-verification), and run the 122-case suite with `make test` (see [Tests](#-tests)).
+Verify the image signature, SBOM attestation and build provenance with the commands in [Supply chain verification](#supply-chain-verification), and run the 127-case suite with `make test` (see [Tests](#-tests)).
 
 ---
 
@@ -494,7 +494,7 @@ volumes:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.9.1` | Caddy WAF image reference |
+| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.10.0` | Caddy WAF image reference |
 | `EXAMPLE_APP_IMAGE` | `traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44` | Demo backend image |
 | `SITE_ADDRESS` | `localhost` | Site address/server name used by Caddy |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy backend upstream |
@@ -518,14 +518,14 @@ volumes:
 
 ### Integration tests (go-ftw and perimeter hardening)
 
-The WAF and perimeter defenses are verified with the [go-ftw](https://github.com/coreruleset/go-ftw) framework and automated HTTP assertion gates across **122 automated integration tests** structured under Screaming Architecture:
+The WAF and perimeter defenses are verified with the [go-ftw](https://github.com/coreruleset/go-ftw) framework and automated HTTP assertion gates across **127 automated integration tests** structured under Screaming Architecture:
 
 ```bash
-# Functional suite (122 WAF tests + live security headers + bare-boot + kernel asserts; no lint, no Trivy)
+# Functional suite (127 WAF tests + live security headers + bare-boot + kernel asserts; no lint, no Trivy)
 make test
 
 # Granular suites (faster feedback than the full run)
-make test-waf        # Runs all 122 integration tests + live security header verification
+make test-waf        # Runs all 127 integration tests + live security header verification
 make test-baseline   # Runs 00-baseline (12 tests: clean traffic + false-positive resilience)
 make test-evasion    # Runs 01-evasion (6 tests: double-encoding, fullwidth, bypass vectors)
 make test-hardening  # Runs 02-hardening (10 tests: .env, .git, .aws, Docker, .sql, .bak + headers)
@@ -548,7 +548,7 @@ make check-upstream                 # read-only gh api report of PINNED vs LATES
 
 CI runs `lint.yml` (job `lint`) and `test.yml` (job `WAF integration tests`) on every pull request and on pushes to `main`; `build.yml` (job `Build and scan`) runs `make test-security` plus a per-arch `scan-image` on pull requests and pushes (SARIF upload on push only) and publishes on `v*` tags, after requiring green `lint` and `WAF integration tests` checks on the tagged commit.
 
-### Suite coverage matrix (122 tests)
+### Suite coverage matrix (127 tests)
 
 | Suite Domain | Tests | Focus & Attack Vectors Covered |
 |---|:---:|---|

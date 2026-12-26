@@ -34,10 +34,10 @@ LABEL org.opencontainers.image.description="Production-ready Caddy web server wi
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL org.opencontainers.image.title="caddy-waf"
 LABEL org.opencontainers.image.vendor="Developmi"
-LABEL org.opencontainers.image.version="3.9.1"
+LABEL org.opencontainers.image.version="3.10.0"
 LABEL maintainer="Miguel Lozano"
 LABEL vendor="Developmi"
-LABEL version="3.9.1"
+LABEL version="3.10.0"
 LABEL waf.coraza.version="2.7.1"
 LABEL waf.owasp-crs.version="4.32.0"
 
@@ -119,6 +119,9 @@ RUN cat > /etc/caddy/Caddyfile.default <<'EOF'
 
             # Default mode for new deployments: monitor first, then enforce.
             SecRuleEngine DetectionOnly
+            # Coraza v3.9.0: RelevantOnly audits every transaction matched by a
+            # log/auditlog rule. Keeping full audit records remains essential for
+            # investigation; evaluate log rotation/pruning rigorously per WAF use case.
             SecAuditEngine RelevantOnly
             SecAuditLog /data/logs/coraza-audit.log
             SecAuditLogFormat JSON

@@ -5,6 +5,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-26
+
+### Security
+
+- Upgraded Coraza WAF engine from `v3.8.1` to `v3.9.0` (via `coraza-caddy v2.7.1` with `--replace github.com/corazawaf/coraza/v3@v3.9.0` and `coraza.conf v3.9.0`, SHA256-verified), fixing 18 upstream security advisories (1 High: `GHSA-3v33-7v5w-rmcf` XML request-body memory exhaustion crash; 17 Medium).
+- Upgraded OWASP CRS from `v4.31.0` to `v4.32.0` (SHA256-verified), fixing 10 security advisories (PCRE ReDoS / match-limit issues and PHP/JSP upload filename bypasses) and splitting SQLi `exec ... xp_cmdshell` / `select ... user(` checks into rule `942570`.
+- Bumped optional observability profile images in `docker-compose.yml`: `grafana/grafana` `13.4.0` -> `13.4.1` (7 CVEs fixed) and `victoriametrics/victoria-metrics` `v1.158.0` -> `v1.159.0` (Go `1.27.5` security bump).
+
+### Added
+
+- Integration test suite expanded from 122 to **127 tests** covering all new Coraza `v3.9.0` and OWASP CRS `v4.32.0` protections:
+  - `920000-7`: multiple `Content-Type` headers (Coraza rule `200013` -> `400`).
+  - `922000-5`: multipart `filename=` inside a quoted part `name` (Coraza rule `200016` -> `400`).
+  - `922000-6`: multipart `filename*` with disallowed charset `ibm037` (Coraza rule `200007` -> `400`).
+  - `933000-7`: PHP upload filename ending with NTFS ADS `::$DATA` (CRS `v4.32.0`, `GHSA-pp34-c549-grgj`, rules `933110`/`933220` -> `403`).
+  - `942000-13`: SQLi `SELECT ... user()` enumeration (CRS `v4.32.0` new rule `942570` -> `403`); updated `942000-3` description from `942190` to `942570`.
+- Added operational guidance comments on `SecAuditEngine RelevantOnly` in `Dockerfile` (default Caddyfile) and `Caddyfile.example`: in Coraza `v3.9.0`, `RelevantOnly` audits every transaction matched by a `log`/`auditlog` rule. Keeping complete audit records remains essential for investigation and tuning; evaluate log rotation and pruning policies rigorously per WAF use case.
+
+### Changed
+
+- Updated `tools/versions.mk` with official SHA256-verified bumps (`trivy 0.77.0`, `cosign 3.1.7`, `syft 1.58.0`, `go-ftw 2.8.0`, `hadolint 2.17.0`, `golangci-lint 2.16.0`, `uv 0.14.0`, `yq 4.55.1`, `kubectl 1.38.0`).
+- Updated `deploy/kubernetes/base/deployment.yaml` to pin the signed `v3.9.1` multi-arch digest (`sha256:b2af2587...`, to be updated to the `v3.10.0` digest after publish).
+- Bumped version references to `3.10.0` / `v3.10.0` across `Dockerfile`, `docker-compose.yml`, `.env.example`, `pyproject.toml`, `uv.lock`, `README.md`, `docs/deployment-checklist.md`, `AGENTS.md`, and `SECURITY.md`.
+
 ## [3.9.1] - 2026-12-20
 
 ### Security

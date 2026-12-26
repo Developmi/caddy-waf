@@ -59,6 +59,10 @@
             SecRuleEngine DetectionOnly
 
             # 5. Audit logging configuration
+            # Coraza v3.9.0: RelevantOnly audits every transaction matched by a
+            # log/auditlog rule. Keeping full audit records remains essential for
+            # investigation and tuning; evaluate log rotation/pruning rigorously
+            # based on traffic volume, compliance, and WAF use case.
             SecAuditEngine RelevantOnly
             # Deliberate divergence: the baked default audits to /data/logs/coraza-audit.log (M4);
             # this standalone/systemd template audits to stdout for journald/collectors (§7/D6).
