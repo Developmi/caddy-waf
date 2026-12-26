@@ -86,7 +86,7 @@ services:
   # =============================================================================
 
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af
+    image: victoriametrics/victoria-metrics:v1.159.0@sha256:96d3d5b7f49e031b9fab57f4972ac792486fa0efa562bcc3b3113dffb6e1ea14
     container_name: victoriametrics
     restart: unless-stopped
     profiles: ["observability-vm"]
@@ -148,7 +148,7 @@ services:
       - caddy-network
 
   grafana-vm:
-    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     container_name: grafana-vm
     restart: unless-stopped
     profiles: ["observability-vm"]
@@ -192,7 +192,7 @@ services:
       - caddy-network
 
   grafana-prom:
-    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     container_name: grafana-prom
     restart: unless-stopped
     profiles: ["observability-prom"]
