@@ -112,3 +112,52 @@ tests:
               ------WebKitFormBoundary7MA4YWxkTrZu0gW--
           output:
             status: [403]
+
+  - test_title: "Multipart filename parameter inside quoted part name - WAF should block"
+    test_id: 5
+    description: "Coraza v3.9.0 rule 200016. Quoted part name containing filename= triggers 400."
+    stages:
+      - stage:
+          input:
+            dest_addr: "127.0.0.1"
+            port: 9090
+            protocol: "http"
+            uri: "/post"
+            method: "POST"
+            headers:
+              User-Agent: "caddy-waf-test/1.0"
+              Host: "localhost"
+              Content-Type: "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW"
+            data: |
+              ------WebKitFormBoundary7MA4YWxkTrZu0gW
+              Content-Disposition: form-data; name="a; filename=shell.php; "
+
+              payload
+              ------WebKitFormBoundary7MA4YWxkTrZu0gW--
+          output:
+            status: [400]
+
+  - test_title: "Multipart filename* with disallowed charset ibm037 - WAF should block"
+    test_id: 6
+    description: "Coraza v3.9.0 rule 200007. filename* charset outside utf-8/iso-8859-1/us-ascii triggers 400."
+    stages:
+      - stage:
+          input:
+            dest_addr: "127.0.0.1"
+            port: 9090
+            protocol: "http"
+            uri: "/post"
+            method: "POST"
+            headers:
+              User-Agent: "caddy-waf-test/1.0"
+              Host: "localhost"
+              Content-Type: "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW"
+            data: |
+              ------WebKitFormBoundary7MA4YWxkTrZu0gW
+              Content-Disposition: form-data; name="file"; filename="safe.txt"; filename*=ibm037''%A2%88%85%93%93K%97%88%97
+              Content-Type: text/plain
+
+              payload
+              ------WebKitFormBoundary7MA4YWxkTrZu0gW--
+          output:
+            status: [400]

@@ -109,3 +109,28 @@ tests:
               Host: "localhost"
           output:
             status: [403]
+
+  - test_title: "PHP upload filename ending with NTFS ADS ::$DATA - WAF should block"
+    test_id: 7
+    description: "CRS v4.32.0 (GHSA-pp34-c549-grgj) rules 933110/933220. PHP upload with ::$DATA triggers 403."
+    stages:
+      - stage:
+          input:
+            dest_addr: "127.0.0.1"
+            port: 9090
+            protocol: "http"
+            uri: "/post"
+            method: "POST"
+            headers:
+              User-Agent: "caddy-waf-test/1.0"
+              Host: "localhost"
+              Content-Type: "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW"
+            data: |
+              ------WebKitFormBoundary7MA4YWxkTrZu0gW
+              Content-Disposition: form-data; name="file"; filename="shell.php::$DATA"
+              Content-Type: application/octet-stream
+
+              <?php echo 1; ?>
+              ------WebKitFormBoundary7MA4YWxkTrZu0gW--
+          output:
+            status: [403]
