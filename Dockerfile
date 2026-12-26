@@ -5,10 +5,10 @@ FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399
 ENV GOTOOLCHAIN=go1.27.5
 
 # Build args for deterministic plugin references.
-# coraza-caddy: https://github.com/corazawaf/coraza-caddy/releases/tag/v2.7.0
+# coraza-caddy: https://github.com/corazawaf/coraza-caddy/releases/tag/v2.7.1
 # caddy-ratelimit: https://github.com/mholt/caddy-ratelimit (no release tags beyond v0.1.0 - pinned by commit SHA)
 # caddy-dns/cloudflare: https://github.com/caddy-dns/cloudflare/releases/tag/v0.2.4
-ARG CORAZA_CADDY_REF=v2.7.0
+ARG CORAZA_CADDY_REF=v2.7.1
 ARG CADDY_RATELIMIT_REF=5625512
 ARG CADDY_DNS_CLOUDFLARE_REF=v0.2.4
 
@@ -17,6 +17,7 @@ RUN xcaddy build \
     --with github.com/corazawaf/coraza-caddy/v2@${CORAZA_CADDY_REF} \
     --with github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_REF} \
     --with github.com/caddy-dns/cloudflare@${CADDY_DNS_CLOUDFLARE_REF} \
+    --replace github.com/corazawaf/coraza/v3=github.com/corazawaf/coraza/v3@v3.9.0 \
     --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
     --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.9 \
     --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0
@@ -37,8 +38,8 @@ LABEL org.opencontainers.image.version="3.9.1"
 LABEL maintainer="Miguel Lozano"
 LABEL vendor="Developmi"
 LABEL version="3.9.1"
-LABEL waf.coraza.version="2.7.0"
-LABEL waf.owasp-crs.version="4.31.0"
+LABEL waf.coraza.version="2.7.1"
+LABEL waf.owasp-crs.version="4.32.0"
 
 # Copy the custom binary
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
@@ -52,7 +53,7 @@ RUN echo "apk refresh ${APK_REFRESH}" && apk upgrade --no-cache
 # --- WAF SETUP ---
 
 # Validate this checksum from Coraza upstream before each release.
-ARG CORAZA_CONF_SHA256=372f7fde584115d9192d46023e9debd4cd59b62c30e9ca0eddc59bc1d1e63891
+ARG CORAZA_CONF_SHA256=14750aebad9112474f89039d74a0ca3c6d7cb24256c100751dc77bc1102a2a30
 
 # Install dependencies, download CRS and configure WAF in a single layer
 # DL3018 ignored: exact apk revisions rot as Alpine rotates them; the base image is
@@ -61,16 +62,16 @@ ARG CORAZA_CONF_SHA256=372f7fde584115d9192d46023e9debd4cd59b62c30e9ca0eddc59bc1d
 RUN mkdir -p /etc/caddy/owasp-crs /tmp/downloads && \
     # Ensure wget and tar are available (Alpine base includes them)
     apk add --no-cache wget tar && \
-    # Download OWASP CRS v4.31.0 source archive with SHA256 verification
-    wget -q -O /tmp/downloads/coreruleset.tar.gz https://github.com/coreruleset/coreruleset/archive/refs/tags/v4.31.0.tar.gz && \
+    # Download OWASP CRS v4.32.0 source archive with SHA256 verification
+    wget -q -O /tmp/downloads/coreruleset.tar.gz https://github.com/coreruleset/coreruleset/archive/refs/tags/v4.32.0.tar.gz && \
     # Verify SHA256 checksum
-    echo "ee97340420db67e0c090240dd1ece46a1e0636e959c0d4747491c971538da886  /tmp/downloads/coreruleset.tar.gz" | sha256sum -c - && \
+    echo "6cb21128c6e8099f701711bea446ebd2ecb0a3e8e8685339ef08252fb76df3ad  /tmp/downloads/coreruleset.tar.gz" | sha256sum -c - && \
     tar xzf /tmp/downloads/coreruleset.tar.gz -C /etc/caddy/owasp-crs --strip-components=1 && \
     rm -f /tmp/downloads/coreruleset.tar.gz && \
     # Prepare CRS Setup file
     cp /etc/caddy/owasp-crs/crs-setup.conf.example /etc/caddy/owasp-crs/crs-setup.conf && \
-    # Download base Coraza configuration v3.8.1
-    wget -q -O /tmp/downloads/coraza.conf https://raw.githubusercontent.com/corazawaf/coraza/v3.8.1/coraza.conf-recommended && \
+    # Download base Coraza configuration v3.9.0
+    wget -q -O /tmp/downloads/coraza.conf https://raw.githubusercontent.com/corazawaf/coraza/v3.9.0/coraza.conf-recommended && \
     echo "$CORAZA_CONF_SHA256  /tmp/downloads/coraza.conf" | sha256sum -c - && \
     mv /tmp/downloads/coraza.conf /etc/caddy/coraza.conf && \
     rm -rf /tmp/downloads && \

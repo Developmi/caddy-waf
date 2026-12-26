@@ -4,7 +4,7 @@
 
 # Caddy WAF | Developmi
 
-_Caddy distribution with the Coraza WAF engine and OWASP CRS v4.31.0 for operators who place a web application behind a reverse proxy. It ships in DetectionOnly mode, has 122 integration test cases, and publishes Cosign-signed images._
+_Caddy distribution with the Coraza WAF engine and OWASP CRS v4.32.0 for operators who place a web application behind a reverse proxy. It ships in DetectionOnly mode, has 122 integration test cases, and publishes Cosign-signed images._
 
 [![Version](https://img.shields.io/github/v/tag/Developmi/caddy-waf?sort=semver&style=for-the-badge&label=Version)](https://github.com/Developmi/caddy-waf/tags)
 [![Caddy](https://img.shields.io/badge/Caddy-2.11.9-1F88C0?style=for-the-badge&logo=caddy&logoColor=white)](https://caddyserver.com)
@@ -44,7 +44,7 @@ _Caddy distribution with the Coraza WAF engine and OWASP CRS v4.31.0 for operato
 
 **Problem:** A web application firewall in blocking mode rejects legitimate requests (false positives) until its rules are tuned to the application's own traffic. Enabling it directly on production traffic therefore risks disrupting users.
 
-**Approach:** This project packages Caddy (automatic TLS) with the Coraza WAF engine and the OWASP Core Rule Set into a single hardened container. The WAF defaults to **DetectionOnly mode**: matches are logged, not blocked, so you can baseline legitimate traffic and tune exclusions during an observation window before enforcing. The image ships OWASP CRS v4.31.0, which covers SQL injection, XSS, command injection, and other OWASP Top 10 vectors across 14 rule families.
+**Approach:** This project packages Caddy (automatic TLS) with the Coraza WAF engine and the OWASP Core Rule Set into a single hardened container. The WAF defaults to **DetectionOnly mode**: matches are logged, not blocked, so you can baseline legitimate traffic and tune exclusions during an observation window before enforcing. The image ships OWASP CRS v4.32.0, which covers SQL injection, XSS, command injection, and other OWASP Top 10 vectors across 14 rule families.
 
 Since v3.0.0 the image is built with xcaddy on a current Caddy core (2.11.9, see the [Dockerfile](./Dockerfile)), with the upstream rate limiting and Cloudflare DNS plugins and Caddy's native security headers, so this project pins and patches the Caddy core, plugins and Go toolchain itself.
 
@@ -61,8 +61,8 @@ Since v3.0.0 the image is built with xcaddy on a current Caddy core (2.11.9, see
 - **Structured logging**: JSON logs for SIEM integration
 
 #### 🛡️ WAF capabilities
-- **Coraza WAF v3.8.1 (via coraza-caddy v2.6.2)**: Web application firewall engine (Go)
-- **OWASP CRS v4.31.0**: Core Rule Set covering SQLi, XSS, RCE, and protocol violations across 14 rule families
+- **Coraza WAF v3.9.0 (via coraza-caddy v2.7.1)**: Web application firewall engine (Go)
+- **OWASP CRS v4.32.0**: Core Rule Set covering SQLi, XSS, RCE, and protocol violations across 14 rule families
 - **DetectionOnly by default**: CRS matches are logged and not blocked during the initial rollout, which limits false-positive impact
 - **Audit logging**: JSON audit logs written to stdout
 - **Rate limiting**: Active rate limiting via `mholt/caddy-ratelimit` with a reusable snippet, verified by a burst test
@@ -110,7 +110,7 @@ To build your own distribution instead of pulling the published image:
 
 ```bash
 docker build -t your-registry/your-caddy-waf:custom \
-  --build-arg CORAZA_CADDY_REF=v2.6.2 \
+  --build-arg CORAZA_CADDY_REF=v2.7.1 \
   --build-arg CADDY_RATELIMIT_REF=5625512 \
   --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
   .
@@ -179,8 +179,8 @@ caddy-waf/
 ```mermaid
 flowchart LR
     Client[Client] -->|HTTPS :443| Caddy[Caddy v2.11.9]
-    Caddy -->|WAF layer| Coraza[Coraza WAF v3.8.1 via coraza-caddy v2.6.2]
-    Coraza -->|OWASP CRS v4.31.0| Rules[CRS v4 Rules]
+    Caddy -->|WAF layer| Coraza[Coraza WAF v3.9.0 via coraza-caddy v2.7.1]
+    Coraza -->|OWASP CRS v4.32.0| Rules[CRS v4 Rules]
     Coraza -->|Decision| Action{Allow?}
     Action -->|Yes| Backend[Upstream Backend]
     Action -->|No| Block[Block + Audit Log]
@@ -212,9 +212,9 @@ flowchart LR
 ## 📜 Rules
 
 - **Source:** [OWASP Core Rule Set](https://coreruleset.org), tarball from `coreruleset/coreruleset`, SHA256-verified at build time (see the [Dockerfile](./Dockerfile))
-- **Version:** v4.31.0
+- **Version:** v4.32.0
 - **Count:** 14 CRS rule families under test (911, 913, 920, 921, 922, 930, 931, 932, 933, 934, 941, 942, 943, 944); the per-family test matrix is in [Tests](#-tests)
-- **Engine configuration:** `coraza.conf` from Coraza v3.8.1 (`coraza.conf-recommended`), SHA256-verified through the `CORAZA_CONF_SHA256` build argument
+- **Engine configuration:** `coraza.conf` from Coraza v3.9.0 (`coraza.conf-recommended`), SHA256-verified through the `CORAZA_CONF_SHA256` build argument
 - **Custom or newer rules:** mount a directory over `/etc/caddy/owasp-crs` (see [Configuration](#-configuration)) or follow [TUNING.md](TUNING.md#7-updating-crs-rules-without-rebuilding)
 
 ---
@@ -271,7 +271,7 @@ docker compose up -d
 
 ```bash
 docker build \
-  --build-arg CORAZA_CADDY_REF=v2.6.2 \
+  --build-arg CORAZA_CADDY_REF=v2.7.1 \
   --build-arg CADDY_RATELIMIT_REF=5625512 \
   --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
   -t caddy-waf:custom .
@@ -503,7 +503,7 @@ volumes:
 
 ### Plugins included
 
-- `github.com/corazawaf/coraza-caddy/v2@v2.6.2` - Coraza WAF integration
+- `github.com/corazawaf/coraza-caddy/v2@v2.7.1` - Coraza WAF integration
 - `github.com/mholt/caddy-ratelimit@v0.1.0` - Rate limiting
 
 > **Note:** `caddy-ratelimit` development is active but releases are not tagged beyond `v0.1.0`. This image pins the module by commit SHA (`5625512`) to include post-tag fixes. See [Dockerfile](./Dockerfile) for the pinned reference.
@@ -529,7 +529,7 @@ make test-waf        # Runs all 122 integration tests + live security header ver
 make test-baseline   # Runs 00-baseline (12 tests: clean traffic + false-positive resilience)
 make test-evasion    # Runs 01-evasion (6 tests: double-encoding, fullwidth, bypass vectors)
 make test-hardening  # Runs 02-hardening (10 tests: .env, .git, .aws, Docker, .sql, .bak + headers)
-make test-crs        # Runs crs/ (94 tests across all 14 OWASP CRS v4.31.0 rule families)
+make test-crs        # Runs crs/ (94 tests across all 14 OWASP CRS v4.32.0 rule families)
 make test-suite SUITE=crs/942-attack-sqli  # Target any specific family or subdirectory
 make test-boot       # Runs bare-boot regression gate (proves baked container boots as UID 1337)
 ```
