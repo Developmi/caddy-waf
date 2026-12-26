@@ -4,10 +4,12 @@
 
 | Version | Supported |
 |---------|-----------|
-| 3.7.x   | ✅ Yes (current) |
-| 3.6.x   | ❌ No - upgrade to 3.7.x |
-| 3.5.x   | ❌ No - upgrade to 3.7.x |
-| 2.0.x   | ❌ No - migrated to Developmi, upgrade to 3.7.x |
+| 3.9.x   | ✅ Yes (current) |
+| 3.8.x   | ❌ No - upgrade to 3.9.x |
+| 3.7.x   | ❌ No - upgrade to 3.9.x |
+| 3.6.x   | ❌ No - upgrade to 3.9.x |
+| 3.5.x   | ❌ No - upgrade to 3.9.x |
+| 2.0.x   | ❌ No - migrated to Developmi, upgrade to 3.9.x |
 | 1.0.x   | ❌ No |
 
 Only the latest release line receives security updates.
@@ -275,7 +277,7 @@ All CVEs listed below are resolved in **caddy-waf v3.0.0** (Caddy ≥ 2.11.4) an
 
 ### OWASP CRS - not affected
 
-The following CVEs affect older OWASP CRS versions. **caddy-waf v3.7.0+ ships CRS v4.31.0 (v3.6.0+ shipped v4.30.0) and is not affected.** Listed for transparency.
+The following CVEs affect older OWASP CRS versions. **caddy-waf ships CRS v4.32.0 (v3.7.0+ shipped v4.31.0; v3.6.0+ shipped v4.30.0) and is not affected.** Listed for transparency.
 
 | CVE | CVSS | Fixed In | Description |
 |-----|------|----------|-------------|

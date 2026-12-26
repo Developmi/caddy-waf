@@ -42,7 +42,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: caddy-waf
-          image: ghcr.io/developmi/caddy-waf:v3.9.0@sha256:b62a4e2f3aebccfc7034a532a099010cd8e3622c3f4abdde5295bc60fe7579a5
+          image: ghcr.io/developmi/caddy-waf:v3.9.1@sha256:b2af2587337d44af59ef06c49fca36011c3a8cc98251e8ad41966ee1ce2ef53e
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
