@@ -26,7 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 ### Changed
 
 - Updated `tools/versions.mk` with official SHA256-verified bumps (`trivy 0.77.0`, `cosign 3.1.7`, `syft 1.58.0`, `go-ftw 2.8.0`, `hadolint 2.17.0`, `golangci-lint 2.16.0`, `uv 0.14.0`, `yq 4.55.1`, `kubectl 1.38.0`).
-- Updated `deploy/kubernetes/base/deployment.yaml` to pin the signed `v3.9.1` multi-arch digest (`sha256:b2af2587...`, to be updated to the `v3.10.0` digest after publish).
+- Updated `deploy/kubernetes/base/deployment.yaml` to pin the signed `v3.10.0` multi-arch digest (`sha256:23ae701ff04ae23dc69939d4f549c8751ca35fc52a0b2f97915e994b6f1dbab2`).
 - Bumped version references to `3.10.0` / `v3.10.0` across `Dockerfile`, `docker-compose.yml`, `.env.example`, `pyproject.toml`, `uv.lock`, `README.md`, `docs/deployment-checklist.md`, `AGENTS.md`, and `SECURITY.md`.
 
 ## [3.9.1] - 2026-12-20
