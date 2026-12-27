@@ -44,7 +44,7 @@ tests:
 
   - test_title: "MSSQL xp_cmdshell execution - WAF should block"
     test_id: 3
-    description: "CRS rule 942190. Execution of xp_cmdshell triggers 403."
+    description: "CRS rule 942570 (split from 942190 in CRS v4.32.0). Execution of xp_cmdshell triggers 403."
     stages:
       - stage:
           input:
@@ -208,6 +208,23 @@ tests:
             port: 9090
             protocol: "http"
             uri: "/?tbl=pg_catalog.pg_tables"
+            method: "GET"
+            headers:
+              User-Agent: "caddy-waf-test/1.0"
+              Host: "localhost"
+          output:
+            status: [403]
+
+  - test_title: "SQLi SELECT user() enumeration - WAF should block"
+    test_id: 13
+    description: "CRS v4.32.0 rule 942570 (split from 942190). SELECT ... user() triggers 403."
+    stages:
+      - stage:
+          input:
+            dest_addr: "127.0.0.1"
+            port: 9090
+            protocol: "http"
+            uri: "/?q=1+select+1,user()"
             method: "GET"
             headers:
               User-Agent: "caddy-waf-test/1.0"

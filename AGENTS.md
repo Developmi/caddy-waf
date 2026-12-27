@@ -11,7 +11,7 @@
 
 ## Commands
 - **Run**: `docker compose up`
-- **Test**: `make test` (WAF integration 122 tests + bare-boot + kernel asserts; no lint, no Trivy) | `make test-k8s` (ephemeral k3d/k3s + go-ftw + chaos) | `make lint` (`lint-k8s` included) | `make test-security IMAGE=<ref>` (check-exceptions + Trivy scan-fs/scan-config/scan-base/scan-image) | `make release-ready IMAGE=<ref>` | Granular: `make test-baseline`, `make test-evasion`, `make test-hardening`, `make test-crs`, `make test-boot`, `make test-kernel`
+- **Test**: `make test` (WAF integration 127 tests + bare-boot + kernel asserts; no lint, no Trivy) | `make test-k8s` (ephemeral k3d/k3s + go-ftw + chaos) | `make lint` (`lint-k8s` included) | `make test-security IMAGE=<ref>` (check-exceptions + Trivy scan-fs/scan-config/scan-base/scan-image) | `make release-ready IMAGE=<ref>` | Granular: `make test-baseline`, `make test-evasion`, `make test-hardening`, `make test-crs`, `make test-boot`, `make test-kernel`
 - **Build**: `docker build -t caddy-waf .`
 - **Validate**: `docker compose config`
 - **Lint/Format**: `make lint` (yamllint, actionlint, hadolint, zizmor, kubeconform, kube-linter)
@@ -35,7 +35,7 @@
 
 ## CI/CD
 - **Workflow**: `build.yml` (job `Build and scan`) - `make test-security` + per-arch `scan-image` → sign → push (multi-arch amd64+arm64, tag-triggered only, release gated on full test + scan passing)
-- **Workflow**: `test.yml` (job `WAF integration tests`) - functional gate: runs `make test-waf` (go-ftw, 122-case OWASP CRS & hardening suite + header check) and `make test-boot` on every PR and push to main
+- **Workflow**: `test.yml` (job `WAF integration tests`) - functional gate: runs `make test-waf` (go-ftw, 127-case OWASP CRS & hardening suite + header check) and `make test-boot` on every PR and push to main
 - **Workflow**: `lint.yml` (job `lint`) - yamllint, hadolint, actionlint, zizmor on every PR and push to main
 - **Registry**: `ghcr.io/developmi/caddy-waf`
 - **Triggers**: tags v* (releases) + PRs to main (validation)
@@ -43,9 +43,9 @@
 
 ## Conventions
 - Commit style: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`)
-- Versioning: Semantic Versioning (v3.9.1 current)
+- Versioning: Semantic Versioning (v3.10.0 current)
 - Branch naming: `feat/desc`, `fix/desc`, `docs/desc`, `chore/desc`, `ci/desc`
-- go-ftw integration tests via `make test-waf` (122 tests across 14 CRS families, baseline, false positives, perimeter hardening) + live header validation (CSP, HSTS, no banners) + active rate limit burst test + bare-boot regression + kernel asserts (`make test-kernel`)
+- go-ftw integration tests via `make test-waf` (127 tests across 14 CRS families, baseline, false positives, perimeter hardening) + live header validation (CSP, HSTS, no banners) + active rate limit burst test + bare-boot regression + kernel asserts (`make test-kernel`)
 - WAF default: DetectionOnly (change to On after 7-14 day observation window)
 - Observability profiles (not in default `up`): `docker compose --profile observability-vm up -d` (VictoriaMetrics + Grafana) | `--profile observability-prom up -d` (Prometheus + Grafana); both scrape the same metrics/prometheus.yml from caddy-waf:2019 — admin /metrics must stay internal-only (never publish 2019)
 

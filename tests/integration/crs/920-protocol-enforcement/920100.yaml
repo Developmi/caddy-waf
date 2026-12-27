@@ -114,3 +114,17 @@ tests:
             data: "unallowed_payload=true"
           output:
             status: [403]
+
+  - test_title: "Multiple Content-Type request headers - WAF should block"
+    test_id: 7
+    description: "Coraza v3.9.0 rule 200013. Multiple Content-Type headers trigger 400."
+    stages:
+      - stage:
+          input:
+            dest_addr: "127.0.0.1"
+            port: 9090
+            protocol: "http"
+            # yamllint disable-line rule:line-length
+            encoded_request: "UE9TVCAvcG9zdCBIVFRQLzEuMQ0KSG9zdDogbG9jYWxob3N0DQpVc2VyLUFnZW50OiBjYWRkeS13YWYtdGVzdC8xLjANCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9qc29uDQpDb250ZW50LUxlbmd0aDogMg0KDQp7fQ=="
+          output:
+            status: [400]

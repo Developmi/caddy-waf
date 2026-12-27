@@ -4,12 +4,13 @@
 
 | Version | Supported |
 |---------|-----------|
-| 3.9.x   | ✅ Yes (current) |
-| 3.8.x   | ❌ No - upgrade to 3.9.x |
-| 3.7.x   | ❌ No - upgrade to 3.9.x |
-| 3.6.x   | ❌ No - upgrade to 3.9.x |
-| 3.5.x   | ❌ No - upgrade to 3.9.x |
-| 2.0.x   | ❌ No - migrated to Developmi, upgrade to 3.9.x |
+| 3.10.x  | ✅ Yes (current) |
+| 3.9.x   | ❌ No - upgrade to 3.10.x |
+| 3.8.x   | ❌ No - upgrade to 3.10.x |
+| 3.7.x   | ❌ No - upgrade to 3.10.x |
+| 3.6.x   | ❌ No - upgrade to 3.10.x |
+| 3.5.x   | ❌ No - upgrade to 3.10.x |
+| 2.0.x   | ❌ No - migrated to Developmi, upgrade to 3.10.x |
 | 1.0.x   | ❌ No |
 
 Only the latest release line receives security updates.
@@ -66,7 +67,7 @@ This project uses:
 Verify the image signature, the SBOM attestation and the build provenance before pulling in production. Release images are signed by the `build.yml` workflow on the release **tag** (`@refs/tags/vX.Y.Z`), not on `main`, so match the identity with a regular expression:
 
 ```bash
-IMAGE=ghcr.io/developmi/caddy-waf@sha256:<digest>   # or a tag such as :v3.9.1
+IMAGE=ghcr.io/developmi/caddy-waf@sha256:<digest>   # or a tag such as :v3.10.0
 IDENTITY='^https://github\.com/Developmi/caddy-waf/\.github/workflows/build\.yml@refs/tags/v.*$'
 ISSUER=https://token.actions.githubusercontent.com
 
@@ -311,9 +312,9 @@ The following advisories do not affect this project. Listed for transparency.
 | `caddy:2.11.9-builder` | Go stdlib v1.26.5/v1.27.4 in `xcaddy` and toolchain (`CVE-2026-111943`, `-33818`, `-39821`, `-46600`, `-56853`, `-56858`, `-56859`, `-56860`, `-56862`, `-78667`, `-78669`, `-97031`, `-97044`, `-97047`, `-97048`, `-97049`, `-97053`); Alpine `git` 2.54.0 (`CVE-2026-105437`, `-111760`, `-114466`); `libssl3`/`libcrypto3` 3.5.9-r0 (`CVE-2026-124709`, fixed in 3.5.9-r2) | Build stage only, never shipped; the final binary is built with `GOTOOLCHAIN=go1.27.5` and scanned separately. |
 | `caddy:2.11.9` (final base) | `golang.org/x/net` v0.60.0 (`CVE-2026-78661`, `-97044`, `-97047`) and Go stdlib v1.27.4 (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) in `/usr/bin/caddy`; `libssl3`/`libcrypto3` 3.5.9-r0 (`CVE-2026-124709`, fixed in 3.5.9-r2; `CVE-2026-107494`, fixed in 3.5.10-r0); `busybox` 1.37.0-r31 (`CVE-2026-140044`, fixed in 1.37.0-r32); `klauspost/compress` v1.20.1 (`CVE-2026-116591`, fixed in 1.20.2) | Replaced `x/net` (`v0.65.0`), `klauspost/compress` (`v1.21.0`), and Go stdlib (`GOTOOLCHAIN=go1.27.5`) in our final binary; `apk upgrade` updates Alpine packages. |
 | `traefik/whoami:v1.12.0` | Go stdlib, `x/net`, `x/text` (`CVE-2026-56851`, `-97044`, `-97047`, `-97048`, `-97049`, `-97053`), `grpc` (`CVE-2026-84304`, `-84445`) | Demo backend (example/CI profile), not the WAF; no newer tag upstream. |
-| `grafana/grafana:13.4.0` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) in binary and bundled plugins | Optional observability profile, not in the default `docker compose up`; `13.4.0` is the latest release. See `.trivyignore.base.yaml`. |
+| `grafana/grafana:13.4.1` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) in binary and bundled plugins | Optional observability profile, not in the default `docker compose up`; `13.4.1` is the latest release (fixes 7 CVEs). See `.trivyignore.base.yaml`. |
 | `prom/prometheus:v3.17.0` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) | Optional observability profile, not in default `docker compose up`; `v3.17.0` is the latest tag; admin port 2019 stays internal-only. See `.trivyignore.base.yaml`. |
-| `victoriametrics/victoria-metrics:v1.158.0` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) | Optional observability profile, not in default `docker compose up`; `v1.158.0` is the latest tag. See `.trivyignore.base.yaml`. |
+| `victoriametrics/victoria-metrics:v1.159.0` | Go stdlib / `x/net` (`CVE-2026-97044`, `-97047`, `-97048`, `-97049`, `-97053`) | Optional observability profile, not in default `docker compose up`; `v1.159.0` is the latest tag (Go `1.27.5` builder). See `.trivyignore.base.yaml`. |
 
 **Resolved in x/net v0.65.0 (2026-12-16)** — updating `golang.org/x/net` to `v0.65.0` in the builder stage (alongside `GOTOOLCHAIN=go1.27.5`) resolved 2 HIGH vulnerabilities detected by Trivy in `usr/bin/caddy`:
 
@@ -438,6 +439,7 @@ It needs an authenticated `gh`. Bump drifted pins in a reviewed pull request; ch
 | **2026-11-07** | caddy-waf **v3.6.4** released - Upgraded golang.org/x/net to v0.62.0 (mitigating CVE-2026-78661) |
 | **2026-11-16** | Caddy 2.11.9 released - fixes GHSA-r766-rf9f-588h, GHSA-f278-mgc7-46j3, GHSA-25cw-38mq-q7m6, GHSA-69hv-5jfc-mvmv, GHSA-jf74-f69g-hcj9, GHSA-8qx7-j2v2-x6q5, GHSA-q34h-28rj-5hjm |
 | **2026-11-16** | Go 1.27.4 toolchain adopted - fixes CVE-2026-97054, CVE-2026-97043, CVE-2026-97042, CVE-2026-97041; go-jose/v4 bumped to v4.1.9, Trivy v0.76.2 |
+| **2026-12-26** | caddy-waf **v3.10.0** released - Coraza WAF `v3.9.0` (1 High + 17 Medium GHSAs), OWASP CRS `v4.32.0` (10 GHSAs), Grafana `13.4.1`, VictoriaMetrics `v1.159.0`, 127-test integration suite |
 
 ---
 
