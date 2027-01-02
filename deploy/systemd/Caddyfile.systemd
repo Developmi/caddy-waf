@@ -33,6 +33,17 @@
     # }
     # <<< trusted proxy
 
+    # Request headers with an underscore (api_access_token) never reach your app:
+    # Caddy drops them before any handler runs and logs it at debug level only,
+    # so a client that sends one just gets 401 from the backend. Have clients send
+    # the hyphenated name (Api-Access-Token). If you cannot change a client,
+    # `expected_underscore_headers` (experimental) keeps the names you list, but
+    # then Caddy drops the hyphenated variant of each listed name. Add it inside
+    # the `servers` block above (or its own `servers` block) and test both forms.
+    # servers {
+    #     expected_underscore_headers Api_access_token
+    # }
+
     # Zero-trust: admin API on loopback only (host network namespace).
     # Local processes (healthcheck, `caddy reload`/`caddy stop`, host metrics
     # scraping) can reach it; LAN, Tailscale, WAN and Docker bridge containers
@@ -70,6 +81,21 @@
             # 3. OWASP CRS protection rules
             Include /etc/caddy/owasp-crs/rules/*.conf
 
+            # 3b. Virtual patch: the CRS knows generic attacks, not the flaws of your
+            # apps. While you update a vulnerable app, block the exact path with a
+            # rule of your own (ids 1000000 and up are free for custom rules).
+            # Try it in DetectionOnly first: it then only logs.
+            # >>> virtual patch
+            # SecRule REQUEST_URI "@beginsWith /admin/export" "id:1000001,phase:1,deny,status:403,log,msg:'virtual patch: /admin/export'"
+            # <<< virtual patch
+
+            # 3c. Exclusion: switch off ONE rule for ONE path, taken from the audit
+            # log, never a whole family. Typical candidates are webhook endpoints
+            # (rule 932370) and signed file URLs (for example Rails active_storage).
+            # >>> exclusion
+            # SecRule REQUEST_URI "@beginsWith /webhooks/" "id:1000100,phase:1,pass,nolog,ctl:ruleRemoveById=932370"
+            # <<< exclusion
+
             # 4. WAF Engine Mode
             # Options: On, Off, DetectionOnly
             # Start with DetectionOnly, monitor logs, then switch to On
@@ -97,6 +123,9 @@
         # HTTP Security Headers
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"
+        # DENY breaks an app that embeds its own pages in a frame (previews,
+        # editors, admin consoles). For such a site use SAMEORIGIN here and
+        # frame-ancestors 'self' in the CSP below.
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
         Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
@@ -120,6 +149,12 @@
 
 # Reusable Rate Limiting Snippet (caddy-ratelimit)
 # -----------------------------------------------
+# The key must be {client_ip}, never {remote_host}: behind Cloudflare or another
+# proxy, {remote_host} is the proxy, so every visitor would share one quota. Enable
+# the "trusted proxy" block above so that {client_ip} is the visitor.
+# Size the quota per app: a single page load of a heavy UI (dashboards, SPAs)
+# can make hundreds of requests. Give each such site its own zone (see Example 5 of Caddyfile.example)
+# with its own name, and look at the busiest client in your logs before choosing.
 (rate_limiting) {
     rate_limit {
         zone default {
@@ -127,6 +162,21 @@
             events 100
             window 1m
         }
+    }
+}
+
+# Cloudflare Authenticated Origin Pulls (origin accepts Cloudflare only)
+# ----------------------------------------------------------------------
+# Import inside the site's tls block:  tls { import origin_pull_auth }
+# The CA is Cloudflare's Authenticated Origin Pull CA (download it from
+# Cloudflare's documentation), NOT the Origin CA root that signs origin
+# certificates. Mount it at the path below. Enable it on ONE site first, and
+# check that a request without the client certificate is refused:
+#   curl -k --resolve site:443:<origin-ip> https://site/   -> must fail
+(origin_pull_auth) {
+    client_auth {
+        mode require_and_verify
+        trust_pool file /etc/caddy/cloudflare-origin-pull-ca.pem
     }
 }
 

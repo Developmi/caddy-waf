@@ -161,7 +161,7 @@ caddy-waf/
 │   ├── workflows/               # lint.yml, test.yml, build.yml
 │   └── dependabot.yml           # Docker, Docker Compose, GitHub Actions and uv updates
 ├── Caddyfile                    # Runtime config: untracked, copied from Caddyfile.example
-├── Caddyfile.example            # Template with 5 deployment examples
+├── Caddyfile.example            # Template with 6 deployment examples
 ├── Dockerfile                   # Multi-stage build with pinned plugins
 ├── docker-compose.yml           # Compose stack: read-only rootfs, cap_drop ALL, no-new-privileges
 ├── docker-compose.test.yml      # Override used by the test targets
@@ -425,6 +425,7 @@ Operational runbooks live in [`docs/`](docs/):
 | Document | Purpose |
 |----------|---------|
 | [Deployment checklist](docs/deployment-checklist.md) | Step-by-step deploy, verify, and rollback for Docker Compose and systemd (bare-metal) |
+| [Migration guide](docs/migration-guide.md) | Moving production apps from a deprecated WAF: before/after checklist, proxy and rate limit settings, detection-first rollout, post-cutover checks |
 | [Incident response](docs/incident-response.md) | Runbook for WAF false positives and generic incidents, with severity table |
 | [SOC 2 mappings](docs/soc2-mappings.md) | Trust Services Criteria mapped to implemented controls, with step and file evidence and documented gaps |
 | [SLSA compliance](docs/slsa-compliance.md) | Supply-chain level assessment of the build pipeline (current: L2, partial L3) |

@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+### Added
+
+- `docs/migration-guide.md`: moving production apps from a deprecated WAF.
+- `Caddyfile.example` and `Caddyfile.systemd`: notes on underscore request headers, `X-Frame-Options`, and per-site rate limit zones; an `origin_pull_auth` snippet for Cloudflare Authenticated Origin Pulls; commented `virtual patch` and `exclusion` blocks in the `waf` snippet.
+- Example 1 of `Caddyfile.example` now uses `SITE_ADDRESS` and `BACKEND_UPSTREAM`; the other examples are renumbered (static site is now Example 2 on `static.example.com`).
+
 ## [3.11.0] - 2027-01-02
 
 ### Upgrading from 3.10.0
