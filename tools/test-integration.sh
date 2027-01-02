@@ -37,18 +37,18 @@ echo "=== Verifying native security headers and banner suppression ==="
 HEADERS="$(curl -s -D - -o /dev/null http://127.0.0.1:9090/)"
 
 # Verify server banners are suppressed
-if echo "$HEADERS" | grep -qi '^Server:'; then
+if grep -qi '^Server:' <<<"$HEADERS"; then
     echo "✗ FAIL: Server header is exposed: $(echo "$HEADERS" | grep -i '^Server:')"
     exit 1
 fi
-if echo "$HEADERS" | grep -qi '^X-Powered-By:'; then
+if grep -qi '^X-Powered-By:' <<<"$HEADERS"; then
     echo "✗ FAIL: X-Powered-By header is exposed"
     exit 1
 fi
 
 # Verify required security headers are present
 for header in "Strict-Transport-Security" "X-Content-Type-Options: nosniff" "X-Frame-Options: DENY" "Referrer-Policy: strict-origin-when-cross-origin" "Permissions-Policy" "X-Permitted-Cross-Domain-Policies: none" "Content-Security-Policy"; do
-    if ! echo "$HEADERS" | grep -qi "^${header}"; then
+    if ! grep -qi "^${header}" <<<"$HEADERS"; then
         echo "✗ FAIL: Missing required security header: $header"
         exit 1
     fi
