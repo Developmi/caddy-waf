@@ -17,6 +17,9 @@ mkdir -p "$BIN"
 : "${YQ_VERSION:?}"
 : "${JQ_VERSION:?}"
 : "${UV_VERSION:?}"
+: "${REKOR_VERSION:?}"
+: "${VEXCTL_VERSION:?}"
+: "${SHELLCHECK_VERSION:?}"
 
 INSTALLED=0
 
@@ -90,133 +93,34 @@ download() {
 }
 
 install_goftw() {
-    [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/go-ftw"
-    [[ -x "$BIN/go-ftw" ]] && return
-
-    INSTALLED=1
-    echo "Installing go-ftw..."
-
-    TMP="$(mktemp -d)"
-    TARBALL="$TMP/go-ftw.tar.gz"
-
-    download \
-        "https://github.com/coreruleset/go-ftw/releases/download/v${GOFTW_VERSION}/ftw_${GOFTW_VERSION}_${OS}_${ARCH}.tar.gz" \
-        "$TARBALL"
-    local expected
-    expected="$(expected_sha GOFTW)"
-    verify_sha256 "$TARBALL" "$expected"
-
-    tar -xz -C "$TMP" -f "$TARBALL"
-    install "$TMP/ftw" "$BIN/go-ftw"
-    rm -rf "$TMP"
+    install_pinned go-ftw GOFTW "$GOFTW_VERSION" \
+        "https://github.com/coreruleset/go-ftw/releases/download/v${GOFTW_VERSION}/ftw_${GOFTW_VERSION}_${OS}_${ARCH}.tar.gz" ftw
 }
 
 install_actionlint() {
-    [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/actionlint"
-    [[ -x "$BIN/actionlint" ]] && return
-
-    INSTALLED=1
-
-    echo "Installing actionlint..."
-
-    TMP="$(mktemp -d)"
-    TARBALL="$TMP/actionlint.tar.gz"
-
-    download \
-        "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_${OS}_${ARCH}.tar.gz" \
-        "$TARBALL"
-    local expected
-    expected="$(expected_sha ACTIONLINT)"
-    verify_sha256 "$TARBALL" "$expected"
-
-    tar -xz -C "$TMP" -f "$TARBALL"
-    install "$TMP/actionlint" "$BIN/actionlint"
-
-    rm -rf "$TMP"
+    install_pinned actionlint ACTIONLINT "$ACTIONLINT_VERSION" \
+        "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_${OS}_${ARCH}.tar.gz" actionlint
 }
 
 install_hadolint() {
-    [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/hadolint"
-    [[ -x "$BIN/hadolint" ]] && return
-
-    INSTALLED=1
-
-    echo "Installing hadolint..."
-
+    local file
     case "$OS-$ARCH" in
-        linux-amd64)
-            FILE="hadolint-linux-x86_64"
-            ;;
-        linux-arm64)
-            FILE="hadolint-linux-arm64"
-            ;;
-        darwin-amd64)
-            FILE="hadolint-macos-x86_64"
-            ;;
-        darwin-arm64)
-            FILE="hadolint-macos-arm64"
-            ;;
+        linux-amd64) file="hadolint-linux-x86_64" ;;
+        linux-arm64) file="hadolint-linux-arm64" ;;
+        darwin-amd64) file="hadolint-macos-x86_64" ;;
+        darwin-arm64) file="hadolint-macos-arm64" ;;
     esac
-
-    TMP="$(mktemp -d)"
-
-    download \
-        "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/${FILE}" \
-        "$TMP/hadolint"
-    local expected
-    expected="$(expected_sha HADOLINT)"
-    verify_sha256 "$TMP/hadolint" "$expected"
-
-    install "$TMP/hadolint" "$BIN/hadolint"
-    rm -rf "$TMP"
+    install_pinned hadolint HADOLINT "$HADOLINT_VERSION" \
+        "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/${file}"
 }
 
 install_golangci() {
-    [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/golangci-lint"
-    [[ -x "$BIN/golangci-lint" ]] && return
-
-    INSTALLED=1
-
-    echo "Installing golangci-lint..."
-
-    TMP="$(mktemp -d)"
-    TARBALL="$TMP/golangci-lint.tar.gz"
-
-    download \
+    install_pinned golangci-lint GOLANGCI "$GOLANGCI_VERSION" \
         "https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_VERSION}/golangci-lint-${GOLANGCI_VERSION}-${OS}-${ARCH}.tar.gz" \
-        "$TARBALL"
-    local expected
-    expected="$(expected_sha GOLANGCI)"
-    verify_sha256 "$TARBALL" "$expected"
-
-    tar -xz -C "$TMP" -f "$TARBALL"
-    install \
-        "$TMP/golangci-lint-${GOLANGCI_VERSION}-${OS}-${ARCH}/golangci-lint" \
-        "$BIN/golangci-lint"
-
-    rm -rf "$TMP"
+        "golangci-lint-${GOLANGCI_VERSION}-${OS}-${ARCH}/golangci-lint"
 }
 
 install_trivy() {
-    [[ "${REINSTALL:-}" = "1" ]] && rm -f "$BIN/trivy"
-
-    # Never reuse a host binary: tools/bin/trivy is always the pinned, verified
-    # artifact. A symlink or a binary at another version is replaced.
-    if [[ -L "$BIN/trivy" ]]; then
-        rm -f "$BIN/trivy"
-    elif [[ -x "$BIN/trivy" ]]; then
-        local current_version
-        current_version="$("$BIN/trivy" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "")"
-        if [[ "$current_version" == "$TRIVY_VERSION" ]]; then
-            return
-        fi
-        rm -f "$BIN/trivy"
-    fi
-
-    INSTALLED=1
-
-    echo "Installing trivy v${TRIVY_VERSION}..."
-
     local os_title arch_title
     case "$OS" in
         linux) os_title="Linux" ;;
@@ -226,21 +130,8 @@ install_trivy() {
         amd64) arch_title="64bit" ;;
         arm64) arch_title="ARM64" ;;
     esac
-
-    TMP="$(mktemp -d)"
-    TARBALL="$TMP/trivy.tar.gz"
-
-    download \
-        "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${os_title}-${arch_title}.tar.gz" \
-        "$TARBALL"
-    local expected
-    expected="$(expected_sha TRIVY)"
-    verify_sha256 "$TARBALL" "$expected"
-
-    tar -xz -C "$TMP" -f "$TARBALL"
-    install "$TMP/trivy" "$BIN/trivy"
-
-    rm -rf "$TMP"
+    install_pinned trivy TRIVY "$TRIVY_VERSION" \
+        "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${os_title}-${arch_title}.tar.gz" trivy
 }
 
 # Install a pinned single-file tool (or tarball member) with a version stamp:
@@ -332,6 +223,24 @@ install_kubectl() {
         "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/${OS}/${ARCH}/kubectl"
 }
 
+install_rekor() {
+    install_pinned rekor-cli REKOR "$REKOR_VERSION" \
+        "https://github.com/sigstore/rekor/releases/download/v${REKOR_VERSION}/rekor-cli-${OS}-${ARCH}"
+}
+
+install_vexctl() {
+    install_pinned vexctl VEXCTL "$VEXCTL_VERSION" \
+        "https://github.com/openvex/vexctl/releases/download/v${VEXCTL_VERSION}/vexctl-${OS}-${ARCH}"
+}
+
+install_shellcheck() {
+    local sc_arch="x86_64"
+    [[ "$ARCH" = "arm64" ]] && sc_arch="aarch64"
+    install_pinned shellcheck SHELLCHECK "$SHELLCHECK_VERSION" \
+        "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.${OS}.${sc_arch}.tar.gz" \
+        "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+}
+
 install_actionlint
 install_hadolint
 install_golangci
@@ -346,6 +255,9 @@ install_kubeconform
 install_kubelinter
 install_k3d
 install_kubectl
+install_rekor
+install_vexctl
+install_shellcheck
 
 if [[ "$INSTALLED" -eq 1 ]]; then
     echo

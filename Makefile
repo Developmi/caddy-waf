@@ -154,6 +154,21 @@ tools:
 	KUBECTL_SHA256_LINUX_ARM64=$(KUBECTL_SHA256_LINUX_ARM64) \
 	KUBECTL_SHA256_DARWIN_AMD64=$(KUBECTL_SHA256_DARWIN_AMD64) \
 	KUBECTL_SHA256_DARWIN_ARM64=$(KUBECTL_SHA256_DARWIN_ARM64) \
+	REKOR_VERSION=$(REKOR_VERSION) \
+	REKOR_SHA256_LINUX_AMD64=$(REKOR_SHA256_LINUX_AMD64) \
+	REKOR_SHA256_LINUX_ARM64=$(REKOR_SHA256_LINUX_ARM64) \
+	REKOR_SHA256_DARWIN_AMD64=$(REKOR_SHA256_DARWIN_AMD64) \
+	REKOR_SHA256_DARWIN_ARM64=$(REKOR_SHA256_DARWIN_ARM64) \
+	VEXCTL_VERSION=$(VEXCTL_VERSION) \
+	VEXCTL_SHA256_LINUX_AMD64=$(VEXCTL_SHA256_LINUX_AMD64) \
+	VEXCTL_SHA256_LINUX_ARM64=$(VEXCTL_SHA256_LINUX_ARM64) \
+	VEXCTL_SHA256_DARWIN_AMD64=$(VEXCTL_SHA256_DARWIN_AMD64) \
+	VEXCTL_SHA256_DARWIN_ARM64=$(VEXCTL_SHA256_DARWIN_ARM64) \
+	SHELLCHECK_VERSION=$(SHELLCHECK_VERSION) \
+	SHELLCHECK_SHA256_LINUX_AMD64=$(SHELLCHECK_SHA256_LINUX_AMD64) \
+	SHELLCHECK_SHA256_LINUX_ARM64=$(SHELLCHECK_SHA256_LINUX_ARM64) \
+	SHELLCHECK_SHA256_DARWIN_AMD64=$(SHELLCHECK_SHA256_DARWIN_AMD64) \
+	SHELLCHECK_SHA256_DARWIN_ARM64=$(SHELLCHECK_SHA256_DARWIN_ARM64) \
 	./tools/install.sh
 	@echo "✓ Development tools are ready."
 
@@ -173,11 +188,16 @@ doctor:
 	@test -x $(TOOLS)/actionlint -a -x $(TOOLS)/trivy || $(MAKE) --no-print-directory tools
 	@test "$$($(TOOLS)/trivy --version 2>/dev/null | awk 'NR==1{print $$2}')" = "$(TRIVY_VERSION)" \
 		|| { echo "FAIL: $(TOOLS)/trivy is not the pinned $(TRIVY_VERSION) (run 'make reinstall')"; exit 1; }
-	@for t in cosign syft yq jq uv kubeconform kube-linter k3d kubectl; do test -x $(TOOLS)/$$t || { echo "FAIL: $(TOOLS)/$$t missing (run 'make tools')"; exit 1; }; done
-	@test "$$(head -1 $(TOOLS)/.cosign.version)" = "$(COSIGN_VERSION)" -a "$$(head -1 $(TOOLS)/.syft.version)" = "$(SYFT_VERSION)" \
+	@for t in actionlint hadolint golangci-lint go-ftw trivy cosign syft yq jq uv kubeconform kube-linter k3d kubectl rekor-cli vexctl shellcheck; do test -x $(TOOLS)/$$t || { echo "FAIL: $(TOOLS)/$$t missing (run 'make tools')"; exit 1; }; done
+	@test "$$(head -1 $(TOOLS)/.actionlint.version)" = "$(ACTIONLINT_VERSION)" -a "$$(head -1 $(TOOLS)/.hadolint.version)" = "$(HADOLINT_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.golangci-lint.version)" = "$(GOLANGCI_VERSION)" -a "$$(head -1 $(TOOLS)/.go-ftw.version)" = "$(GOFTW_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.trivy.version)" = "$(TRIVY_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.cosign.version)" = "$(COSIGN_VERSION)" -a "$$(head -1 $(TOOLS)/.syft.version)" = "$(SYFT_VERSION)" \
 		-a "$$(head -1 $(TOOLS)/.yq.version)" = "$(YQ_VERSION)" -a "$$(head -1 $(TOOLS)/.jq.version)" = "$(JQ_VERSION)" -a "$$(head -1 $(TOOLS)/.uv.version)" = "$(UV_VERSION)" \
 		-a "$$(head -1 $(TOOLS)/.kubeconform.version)" = "$(KUBECONFORM_VERSION)" -a "$$(head -1 $(TOOLS)/.kube-linter.version)" = "$(KUBELINTER_VERSION)" \
 		-a "$$(head -1 $(TOOLS)/.k3d.version)" = "$(K3D_VERSION)" -a "$$(head -1 $(TOOLS)/.kubectl.version)" = "$(KUBECTL_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.rekor-cli.version)" = "$(REKOR_VERSION)" -a "$$(head -1 $(TOOLS)/.vexctl.version)" = "$(VEXCTL_VERSION)" \
+		-a "$$(head -1 $(TOOLS)/.shellcheck.version)" = "$(SHELLCHECK_VERSION)" \
 		|| { echo "FAIL: pinned tool stamp differs from the pin (run 'make reinstall')"; exit 1; }
 	@printf "\n"
 	@printf "Development Environment\n"
@@ -200,6 +220,9 @@ doctor:
 	@printf "%-18s %s\n" "kube-linter" "$$($(TOOLS)/kube-linter version)"
 	@printf "%-18s %s\n" "k3d" "$$($(TOOLS)/k3d version | awk '/^k3d version/{print $$3}')"
 	@printf "%-18s %s\n" "kubectl" "$$($(TOOLS)/kubectl version --client -o json | $(TOOLS)/jq -r .clientVersion.gitVersion)"
+	@printf "%-18s %s\n" "rekor-cli" "$$($(TOOLS)/rekor-cli version 2>/dev/null | awk '/GitVersion:/{print $$2}')"
+	@printf "%-18s %s\n" "vexctl" "$$($(TOOLS)/vexctl version 2>/dev/null | awk '/GitVersion:/{print $$2}')"
+	@printf "%-18s %s\n" "shellcheck" "$$($(TOOLS)/shellcheck --version | awk '/^version:/{print $$2}')"
 	@echo
 
 .PHONY: lint lint-yaml lint-actions lint-docker lint-security lint-k8s
