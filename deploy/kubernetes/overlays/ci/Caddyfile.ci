@@ -1,6 +1,7 @@
 {
     order coraza_waf first
     order rate_limit before basicauth
+    order error before handle
     admin 0.0.0.0:2019
     metrics
     log {
@@ -27,10 +28,11 @@
     }
 }
 
-(security_headers) {
+(security_header_fields) {
     header {
         # Information disclosure suppression
         -Server
+        -Via
         -X-Powered-By
         -X-AspNet-Version
 
@@ -44,6 +46,13 @@
 
         # Content Security Policy (OWASP secure baseline)
         Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self';"
+    }
+}
+
+(security_headers) {
+    import security_header_fields
+    handle_errors {
+        import security_header_fields
     }
 }
 
@@ -67,17 +76,19 @@
     @rate_limited path /rate-limited
     rate_limit @rate_limited {
         zone test_burst {
-            key {remote_host}
+            key {client_ip}
             events 2
             window 5s
         }
     }
 
     # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
+    # Dotfiles at any depth; dumps and config files also with a trailing slash
+    # or suffix (`/app.conf/`), which a backend may resolve to the same file.
     @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
+        path_regexp (?i)/\.(git|env|aws|docker)|\.(sql|htpasswd|bak|conf)($|[/?;\s])
     }
-    respond @sensitive_paths "Forbidden" 403
+    error @sensitive_paths "Forbidden" 403
 
     # Proxied upstream route for failover chaos test (headless Service + dynamic a for pod-level failover)
     handle /whoami* {

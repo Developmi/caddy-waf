@@ -77,8 +77,8 @@ a container:
 
 - `/etc/caddy/Caddyfile` - site config for systemd, deployed from
   `deploy/systemd/Caddyfile.systemd` (hardened variant: admin API bound to
-  loopback only, `admin localhost:2019`). Do NOT reuse the compose runtime file - its admin bind
-  assumes the container network
+  loopback only, `admin localhost:2019`). Do NOT reuse the compose runtime file - its metrics
+  listener assumes the container network
 - `/etc/caddy/coraza.conf` and `/etc/caddy/owasp-crs/` - Coraza + CRS rules
   referenced by the Caddyfile `Include` directives
 - State lands in `/var/lib/caddy-waf` (systemd `StateDirectory=caddy-waf`)
@@ -134,9 +134,9 @@ a container:
       (`restart: unless-stopped`, `Restart=on-failure`)
 - [ ] Healthcheck passes: compose probes `curl -fs http://127.0.0.1:2019/metrics`
       every 30s (docker-compose.yml:40-45)
-- [ ] Admin `/metrics` is reachable only on the internal network - port 2019 is
-      **never** published to the host (Caddyfile.example:16-20); verify it is not
-      published: `docker compose ps` shows only 80/443 on the host
+- [ ] Admin API is bound to loopback and `/metrics` (`:2020`) stays on the internal
+      network - neither port is published: `docker compose ps` shows only 80/443
+      on the host
 - [ ] systemd: admin API is bound to **loopback only** (Caddyfile.systemd:21-25) -
       `ss -ltn` shows 2019 listening on `127.0.0.1`, never `*`
 - [ ] WAF is in `DetectionOnly` (Caddyfile.example:56) unless your observation window

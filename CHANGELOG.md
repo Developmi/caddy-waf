@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+Configuration, tests and docs only: the published image is unchanged. If you copied `Caddyfile.example` or `Caddyfile.systemd`, apply the same changes to your Caddyfile.
+
+### Security
+
+- Guards now use `error` with `order error before handle`. The previous `respond` guard never ran for requests taken by a `handle` block (this was the case in the Kubernetes CI overlay).
+- Security headers are now applied to error responses (WAF block, rate limit `429`, guard `403`, upstream `502`), which also stops them from sending `Server: Caddy`.
+- The compose template keeps the admin API on loopback: any container on the network, including the backend, could read and replace the configuration. Metrics moved to `:2020`; update your `prometheus.yml` with your Caddyfile.
+- The sensitive file guard now covers dotfiles at any depth and suffixes such as `/app.conf/`.
+- `Via` is removed from proxied responses.
+- Rate limiting now keys on `{client_ip}` instead of `{remote_host}`, so that clients behind a trusted proxy no longer share one bucket.
+
+### Added
+
+- Documented trusted proxy block (Cloudflare) in both templates.
+- `make test-headers`: headers, client address and guard tests against the real image, part of `make test`.
+
 ## [3.10.0] - 2026-12-26
 
 ### Security

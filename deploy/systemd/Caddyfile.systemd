@@ -17,6 +17,21 @@
     # Security order - WAF must be first
     order coraza_waf first
     order rate_limit before basicauth
+    # Guards use `error`: run it before every handle block, or a handle that
+    # takes the request silently skips them (README, "Guards and handle blocks").
+    order error before handle
+
+    # Behind Cloudflare or another proxy, uncomment so that client_ip (rate
+    # limiting, WAF logs) is the visitor and not the proxy. Trust only your
+    # proxy's ranges; the list below is https://www.cloudflare.com/ips/
+    # (check it for changes). Keep CF-Connecting-IP only behind Cloudflare.
+    # >>> trusted proxy
+    # servers {
+    #     trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+    #     trusted_proxies_strict
+    #     client_ip_headers CF-Connecting-IP X-Forwarded-For
+    # }
+    # <<< trusted proxy
 
     # Zero-trust: admin API on loopback only (host network namespace).
     # Local processes (healthcheck, `caddy reload`/`caddy stop`, host metrics
@@ -71,10 +86,11 @@
 
 # Reusable Security Headers Snippet
 # ---------------------------------
-(security_headers) {
+(security_header_fields) {
     header {
         # Information disclosure suppression
         -Server
+        -Via
         -X-Powered-By
         -X-AspNet-Version
 
@@ -91,16 +107,36 @@
     }
 }
 
+# Errors (WAF block, rate limit 429, guard 403, upstream 502) leave the normal
+# route, so the headers are applied there too.
+(security_headers) {
+    import security_header_fields
+    handle_errors {
+        import security_header_fields
+    }
+}
+
 # Reusable Rate Limiting Snippet (caddy-ratelimit)
 # -----------------------------------------------
 (rate_limiting) {
     rate_limit {
         zone default {
-            key {remote_host}
+            key {client_ip}
             events 100
             window 1m
         }
     }
+}
+
+# Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
+# ------------------------------------------------------------------------------
+(sensitive_paths) {
+    # Dotfiles at any depth; dumps and config files also with a trailing slash
+    # or suffix (`/app.conf/`), which a backend may resolve to the same file.
+    @sensitive_paths {
+        path_regexp (?i)/\.(git|env|aws|docker)|\.(sql|htpasswd|bak|conf)($|[/?;\s])
+    }
+    error @sensitive_paths "Forbidden" 403
 }
 
 # Example 1: Simple static site with WAF (env-driven via --environ)
@@ -114,11 +150,7 @@
         protocols tls1.2 tls1.3
     }
 
-    # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
-    @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
-    }
-    respond @sensitive_paths "Forbidden" 403
+    import sensitive_paths
 
     respond "Caddy with Coraza WAF is working!" 200
 }
@@ -133,16 +165,12 @@ api.example.com {
         protocols tls1.2 tls1.3
     }
 
-    # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
-    @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
-    }
-    respond @sensitive_paths "Forbidden" 403
+    import sensitive_paths
 
     # Dedicated API rate limit zone (e.g. 60 requests per minute per IP)
     rate_limit {
         zone api_zone {
-            key {remote_host}
+            key {client_ip}
             events 60
             window 1m
         }

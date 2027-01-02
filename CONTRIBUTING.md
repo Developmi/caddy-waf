@@ -70,7 +70,7 @@ Before submitting a PR, run the full test suite:
 
 ```bash
 make lint         # yamllint, hadolint, actionlint, zizmor
-make test         # WAF integration + bare-boot + kernel asserts (no lint, no Trivy)
+make test         # WAF integration + headers + bare-boot + kernel asserts (no lint, no Trivy)
 ```
 
 The WAF integration tests (`make test-waf`) start a test container with WAF in blocking mode, verify that CRS rules block SQLi, XSS, path traversal, RCE, RFI/SSRF, LFI, header injection and encoding-bypass payloads (122 automated integration cases across baseline, evasion, hardening, and 14 CRS families), and tear down automatically.

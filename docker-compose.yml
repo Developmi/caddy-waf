@@ -81,8 +81,8 @@ services:
   # Observability profiles - NOT started by default, enable with --profile:
   #   VictoriaMetrics + Grafana: docker compose --profile observability-vm up -d
   #   Prometheus + Grafana:     docker compose --profile observability-prom up -d
-  # Both backends scrape the same metrics/prometheus.yml from caddy-waf:2019.
-  # SECURITY: port 2019 (Caddy admin /metrics) is never published to the host.
+  # Both backends scrape the same metrics/prometheus.yml from caddy-waf:2020.
+  # SECURITY: ports 2019 (admin) and 2020 (metrics) are never published to the host.
   # =============================================================================
 
   victoriametrics:

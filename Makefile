@@ -56,7 +56,7 @@ help:
 	@echo ""
 	@echo "Testing"
 	@echo "-------"
-	@echo "  make test           Run functional tests (WAF integration + bare-boot + kernel); no Trivy, no lint"
+	@echo "  make test           Run functional tests (WAF + headers + bare-boot + kernel); no Trivy, no lint"
 	@echo "  make test-security  Run all four Trivy layers (fs, config, base images, final image); needs IMAGE=<ref>"
 	@echo "  make scan-fs        Trivy layer 1: repository filesystem"
 	@echo "  make scan-config    Trivy layer 2: Dockerfile, compose and IaC configuration"
@@ -68,6 +68,7 @@ help:
 	@echo "  make test-hardening Run perimeter hardening & header suite (02-hardening)"
 	@echo "  make test-crs       Run all 14 OWASP CRS family suites (crs)"
 	@echo "  make test-suite     Run specific test suite (e.g. SUITE=crs/942-attack-sqli)"
+	@echo "  make test-headers   Headers, client_ip and guards of the shipped Caddyfiles"
 	@echo "  make test-boot      Run bare-boot regression test (baked default as UID 1337)"
 	@echo "  make test-kernel    Run container kernel hardening asserts (UID 1337, CapEff, RO, noexec)"
 	@echo "  make test-k8s       Run Kubernetes tests in ephemeral k3d cluster (k3s + go-ftw + chaos)"
@@ -273,7 +274,7 @@ lint-k8s: tools
 
 .PHONY: test test-waf test-baseline test-evasion test-hardening test-crs test-suite test-boot test-kernel test-k8s test-security test-clean
 # Functional tests only: lint runs in lint.yml and the Trivy layers in build.yml (test-security).
-test: test-waf test-boot test-kernel       # Run functional tests (WAF integration + bare boot + kernel asserts)
+test: test-waf test-headers test-boot test-kernel  # Run functional tests (WAF + headers/guards + bare boot + kernel asserts)
 	@echo "✓ All tests passed."
 
 # --- Security: four Trivy layers (build.yml runs this with the image it builds) ---
@@ -382,6 +383,9 @@ test-crs: tools                    # Run all 14 OWASP CRS family suites (crs)
 test-suite: tools                  # Run specific test suite (e.g. make test-suite SUITE=crs/942-attack-sqli)
 	@if [ -z "$(SUITE)" ]; then echo "Error: specify SUITE (e.g. make test-suite SUITE=crs/942-attack-sqli)"; exit 1; fi
 	@tools/test-integration.sh $(SUITE)
+
+test-headers: tools                # Headers, client_ip and guards of the shipped Caddyfiles
+	@tools/test-headers.sh
 
 test-boot: tools                   # Run bare-boot regression test (baked default as UID 1337)
 	@tools/test-boot.sh
