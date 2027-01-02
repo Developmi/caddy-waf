@@ -81,6 +81,7 @@ sed '0,/^{/s//{\n    local_certs/' "$ROOT/Caddyfile.example" >"$TMP/asis"
 chmod 644 "$TMP/asis"
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" --network "$NAME" -e ACME_EMAIL= \
+    -e SITE_ADDRESS=app.test.local -e BACKEND_UPSTREAM=whoami:80 \
     -v "$TMP/asis:/etc/caddy/Caddyfile:ro" "$TAG" >/dev/null
 sleep 5
 expect "starts with ACME_EMAIL empty" "true" "$(docker inspect -f '{{.State.Running}}' "$NAME")"
@@ -91,9 +92,14 @@ expect "metrics port of the NetworkPolicy" "1" "$(grep -c "port: $port$" "$K8S/n
 inside() { docker run --rm --network "$NAME" --entrypoint curl "$TAG" -s -o /dev/null --max-time 5 -w '%{http_code}' "$@" || true; }
 expect "probe and scrape on the declared metrics port" "200" "$(inside "http://$NAME:$port/metrics")"
 ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$NAME")"
-for site in example.com api.example.com assets.example.com app.example.com ws.example.com; do
+for site in app.test.local static.example.com api.example.com assets.example.com app.example.com ws.example.com; do
     expect "$site guard" "403" "$(inside -k --resolve "$site:443:$ip" "https://$site/.env")"
 done
+
+# The first example is driven by SITE_ADDRESS and BACKEND_UPSTREAM, like .env.example.
+expect "SITE_ADDRESS and BACKEND_UPSTREAM reach the upstream" "yes" \
+    "$(docker run --rm --network "$NAME" --entrypoint curl "$TAG" -sk --max-time 5 \
+        --resolve "app.test.local:443:$ip" https://app.test.local/ | grep -q '^Hostname:' && echo yes || echo no)"
 
 # The dashboard must count site traffic, not the scraper's.
 expect "scrape traffic has its own server name" "yes" \
@@ -101,6 +107,27 @@ expect "scrape traffic has its own server name" "yes" \
         grep -c '^caddy_http_.*server="metrics"' >/dev/null && echo yes || echo no)"
 expect "dashboard panels tied to a generated server name" "0" \
     "$(grep -cF 'server=\"srv' "$ROOT/grafana/dashboards/caddy-waf.json" || true)"
+
+# Authenticated Origin Pulls: the documented snippet must refuse a client that
+# shows no certificate signed by the pull CA, and accept one that does.
+echo "=== origin_pull_auth snippet ==="
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TMP/ca.key" -out "$TMP/ca.pem" -days 2 -subj /CN=TestPullCA 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -keyout "$TMP/cl.key" -out "$TMP/cl.csr" -subj /CN=client 2>/dev/null
+openssl x509 -req -in "$TMP/cl.csr" -CA "$TMP/ca.pem" -CAkey "$TMP/ca.key" -CAcreateserial -out "$TMP/cl.pem" -days 2 2>/dev/null
+{
+    cat "$TMP/asis"
+    printf '\npull.test.local {\n    tls {\n        import origin_pull_auth\n    }\n    respond "pulled" 200\n}\n'
+} >"$TMP/pull"
+chmod 644 "$TMP/pull" "$TMP/ca.pem" "$TMP/cl.pem" "$TMP/cl.key"
+docker rm -f "$NAME" >/dev/null 2>&1 || true
+docker run -d --name "$NAME" --network "$NAME" -e ACME_EMAIL= \
+    -v "$TMP/pull:/etc/caddy/Caddyfile:ro" -v "$TMP/ca.pem:/etc/caddy/cloudflare-origin-pull-ca.pem:ro" "$TAG" >/dev/null
+sleep 5
+ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$NAME")"
+pull() { docker run --rm --user 0 --network "$NAME" -v "$TMP:/t:ro" --entrypoint curl "$TAG" -sk --max-time 5 \
+    --resolve "pull.test.local:443:$ip" "$@" https://pull.test.local/; }
+expect "origin pull without a client certificate" "" "$(pull || true)"
+expect "origin pull with a client certificate" "pulled" "$(pull --cert /t/cl.pem --key /t/cl.key || true)"
 
 for template in Caddyfile.example deploy/systemd/Caddyfile.systemd; do
     echo "=== $template ==="
@@ -203,6 +230,24 @@ SITE
     expect "busy client is limited" "429" "$(code -H 'CF-Connecting-IP: 203.0.113.50' "$BASE/")"
     expect "another client behind the same proxy is not" "200" \
         "$(code -H 'CF-Connecting-IP: 203.0.113.51' "$BASE/")"
+
+    # Virtual patch and exclusion blocks of the (waf) snippet, uncommented.
+    sed -e '/# >>> virtual patch/,/# <<< virtual patch/ { />>>\|<<</!s/# //; }' \
+        -e '/# >>> exclusion/,/# <<< exclusion/ { />>>\|<<</!s/# //; }' "$TMP/direct" >"$TMP/rules"
+    start "$TMP/rules"
+    expect "virtual patch blocks its path" "403" "$(code "$BASE/admin/export")"
+    expect "virtual patch leaves other paths" "200" "$(code "$BASE/")"
+    payload='a=x&b=;%20cmd%20/c%20dir'
+    code "$BASE/x?$payload" >/dev/null
+    code "$BASE/webhooks/x?$payload" >/dev/null
+    sleep 1
+    logs="$(docker logs "$NAME" 2>&1)"
+    expect "rule 932370 fires outside the exclusion" "1" \
+        "$(grep -v '/webhooks/' <<<"$logs" | grep '/x?a=x' | grep -c '"id":932370' || true)"
+    expect "the excluded request is still audited" "1" \
+        "$(grep '/webhooks/x?a=x' <<<"$logs" | grep -c '"id":932380' || true)"
+    expect "rule 932370 is removed under /webhooks/" "0" \
+        "$(grep '/webhooks/x?a=x' <<<"$logs" | grep -c '"id":932370' || true)"
 done
 
 if [[ "$FAILED" -ne 0 ]]; then
