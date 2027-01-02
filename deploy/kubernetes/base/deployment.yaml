@@ -66,7 +66,7 @@ spec:
               containerPort: 443
               protocol: UDP
             - name: metrics
-              containerPort: 2019
+              containerPort: 2020
               protocol: TCP
           env:
             - name: ACME_EMAIL

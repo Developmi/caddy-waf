@@ -87,14 +87,14 @@ Since v3.0.0 the image is built with xcaddy on a current Caddy core (2.11.9, see
 ### One command
 
 ```bash
-make test   # 127 WAF integration tests + bare-boot + kernel asserts (no lint, no Trivy)
+make test   # 127 WAF integration tests + header, guard and CrowdSec tests + bare-boot + kernel asserts (no lint, no Trivy)
 ```
 
 ### Step by step
 
 ```bash
 # 1. Pull the image
-docker pull ghcr.io/developmi/caddy-waf:v3.10.0
+docker pull ghcr.io/developmi/caddy-waf:v3.11.0
 
 # 2. Create the environment file (edit domain, backend and image values)
 cp .env.example .env
@@ -113,6 +113,7 @@ docker build -t your-registry/your-caddy-waf:custom \
   --build-arg CORAZA_CADDY_REF=v2.7.1 \
   --build-arg CADDY_RATELIMIT_REF=5625512 \
   --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
+  --build-arg CADDY_CROWDSEC_REF=ec11037 \
   .
 ```
 
@@ -246,10 +247,10 @@ Scan the published image:
 
 ```bash
 # Scan image with Trivy
-docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.10.0
+docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.11.0
 
 # Scan with Docker Scout
-docker scout quickview ghcr.io/developmi/caddy-waf:v3.10.0
+docker scout quickview ghcr.io/developmi/caddy-waf:v3.11.0
 ```
 
 Verify the image signature, SBOM attestation and build provenance with the commands in [Supply chain verification](#supply-chain-verification), and run the 127-case suite with `make test` (see [Tests](#-tests)).
@@ -274,6 +275,7 @@ docker build \
   --build-arg CORAZA_CADDY_REF=v2.7.1 \
   --build-arg CADDY_RATELIMIT_REF=5625512 \
   --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
+  --build-arg CADDY_CROWDSEC_REF=ec11037 \
   -t caddy-waf:custom .
 ```
 
@@ -352,7 +354,7 @@ On a `v*` tag, `build.yml` publishes in this order: push the multi-arch image by
 
 #### WAF metrics to monitor
 
-The Caddy admin endpoint (`:2019/metrics`) exposes real Prometheus metrics:
+The metrics listener of `Caddyfile.example` (`:2020/metrics`) exposes real Prometheus metrics:
 
 - `caddy_http_requests_total` - Total requests (labels: server, handler, method)
 - `caddy_http_request_duration_seconds` - Request latency histogram (labels include `code`)
@@ -389,8 +391,8 @@ is **required** for the observability profiles: Grafana refuses to start without
 
 - `metrics/prometheus.yml` - single canonical scrape config, mounted read-only:
   VictoriaMetrics consumes it via `-promscrape.config`, Prometheus via
-  `--config.file`. Targets the internal `caddy-waf:2019`.
-- Caddyfile.example exposes the admin endpoint (`/metrics`) on `0.0.0.0:2019` and
+  `--config.file`. Targets the internal `caddy-waf:2020`.
+- Caddyfile.example serves `/metrics` on `:2020`, keeps the admin API on loopback and
   enables `caddy_http_*` metric collection.
 - Each profile provisions its own Grafana datasource (VictoriaMetrics or
   Prometheus) pointing at the backend, and loads the same dashboard
@@ -400,9 +402,11 @@ is **required** for the observability profiles: Grafana refuses to start without
 
 #### Network exposure
 
-Port `2019` (Caddy admin API) is **never published to the host** - the admin
-API can accept config POSTs, so it stays strictly inside the internal Docker
-network. Scraping happens over the `caddy-network` bridge only. Backends
+The admin API accepts config POSTs without authentication, so `Caddyfile.example`
+binds it to loopback: an application on the same Docker network cannot reach it.
+Scraping uses the metrics-only listener on `:2020`. Neither port is ever published to
+the host. Bind the admin API to `0.0.0.0:2019` only for caddy-waf-ui, and then keep
+untrusted containers off that network. Backends
 (VictoriaMetrics:8428, Prometheus:9090) are also internal-only. The Caddy base image declares `EXPOSE 2019` and that declaration cannot be unset in a derived image, so `docker-compose.yml` never publishes port 2019 (the declaration alone exposes nothing on the host).
 
 #### Tear down
@@ -494,7 +498,7 @@ volumes:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.10.0` | Caddy WAF image reference |
+| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.11.0` | Caddy WAF image reference |
 | `EXAMPLE_APP_IMAGE` | `traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44` | Demo backend image |
 | `SITE_ADDRESS` | `localhost` | Site address/server name used by Caddy |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy backend upstream |
@@ -509,10 +513,94 @@ volumes:
 > **Note:** `caddy-ratelimit` development is active but releases are not tagged beyond `v0.1.0`. This image pins the module by commit SHA (`5625512`) to include post-tag fixes. See [Dockerfile](./Dockerfile) for the pinned reference.
 
 - `github.com/caddy-dns/cloudflare@v0.2.4` - Cloudflare DNS for ACME challenges
+- `github.com/hslatman/caddy-crowdsec-bouncer/http@ec11037` - CrowdSec decisions (off until configured)
 
 > **Security headers** are handled via Caddy's native `header` directive - no external plugin needed.
 
 ---
+
+## CrowdSec bouncer
+
+The image includes [`hslatman/caddy-crowdsec-bouncer`](https://github.com/hslatman/caddy-crowdsec-bouncer) (Apache 2.0), which refuses the addresses your CrowdSec Local API has banned. It does nothing until you configure it. It matches `client_ip`, so it also works behind Cloudflare, where a firewall bouncer cannot block web visitors.
+
+1. Create a key: `cscli bouncers add caddy-waf`.
+2. Set `CROWDSEC_LAPI_URL` and `CROWDSEC_API_KEY` (with Docker Compose, in `.env`). With the block enabled and either one empty, Caddy does not start.
+3. In your `Caddyfile` (your copy of `Caddyfile.example`, the file Compose mounts), uncomment the `crowdsec` block in the global options, and the `trusted proxy` block if a proxy is in front.
+4. Add `crowdsec` as a line in every site to protect.
+
+```caddyfile
+{
+    order coraza_waf first
+    order crowdsec first          # declared last, so it runs before the WAF
+    crowdsec {
+        api_url {$CROWDSEC_LAPI_URL}
+        api_key {env.CROWDSEC_API_KEY}
+        enable_caddy_error        # blocked responses get your security headers
+    }
+}
+
+example.com {
+    crowdsec
+    import waf
+    # ...
+}
+```
+
+To read the key from a file (for example a Docker secret), use `api_key {file./run/secrets/crowdsec_api_key}`.
+
+Behaviour to know before you rely on it:
+
+| Situation | What happens to traffic |
+| --- | --- |
+| CrowdSec unreachable when Caddy starts | Caddy starts and **allows everything** until the first pull succeeds (a warning is logged). Retries back off up to 2 minutes. |
+| CrowdSec stops while Caddy runs | The last list stays in force. New bans do not arrive, and **bans do not expire or get removed** until CrowdSec is back. |
+| A new or removed decision | Applies after the next pull (`ticker_interval`, 60s by default). |
+| Open websockets | A ban applies to new requests; established connections are not closed. |
+| Caddy reload or restart | The list is pulled again; requests are allowed until it arrives. |
+
+**Lifting a ban while CrowdSec is down.** `cscli decisions delete` needs CrowdSec running, and Caddy keeps its last list. Bring CrowdSec back if you can. Otherwise restart Caddy (`docker compose restart caddy-waf`): it starts with an empty list, so **every** ban is lifted until CrowdSec answers again.
+
+**Do not use `enable_hard_fails` to fail closed.** It does not only refuse to start: any later CrowdSec error terminates the running Caddy process, and every site goes down with it.
+
+- An IPv4-mapped address (`::ffff:203.0.113.7`) does not match an IPv4 ban. Only a trusted proxy can send that form.
+- With 15,000 banned addresses, memory grew by about 6 MiB and no latency difference was measurable.
+- AppSec is not used: Coraza is the WAF. The module's AppSec and layer 4 code is compiled in by its HTTP package and stays inactive unless configured.
+
+## Guards and handle blocks
+
+Caddy does not run directives in the order you write them. `handle` runs before `abort`, `respond` and `error`, and a request taken by a `handle` block never reaches them. A guard such as `respond @sensitive_paths 403` therefore stops working, with no warning, once you add `handle` blocks (for example to route a websocket or an API).
+
+Write guards with `error`, and order it before `handle` in the global options:
+
+```caddyfile
+{
+    order error before handle
+}
+
+example.com {
+    @sensitive_paths path /.git* /.env*
+    error @sensitive_paths 403
+
+    handle /ws* {
+        reverse_proxy app:8080
+    }
+    handle {
+        reverse_proxy app:80
+    }
+}
+```
+
+The same applies to any access guard of your own (for example an address allow list): use `error` for it. `handle_errors` then adds the security headers to the blocked response. If you add your own `handle_errors`, place it after `import security_headers`. A block with status codes (`handle_errors 404 { ... }`) replaces the one from the snippet, so add `import security_header_fields` inside it. Import `security_headers` at site level, not inside `handle` or `route`.
+
+## Client address behind a proxy
+
+Without `trusted_proxies`, `client_ip` is the address that connects to Caddy and forwarding headers are ignored. Behind Cloudflare that address is Cloudflare, so all visitors share one rate limit bucket and the WAF logs the proxy. Uncomment the `trusted proxy` block in your `Caddyfile`:
+
+- `trusted_proxies static <ranges>`: only these peers may set the client address. Use your proxy's ranges, never a wider one.
+- `trusted_proxies_strict`: reads `X-Forwarded-For` from the right, so a value the visitor prepended is not believed.
+- `client_ip_headers CF-Connecting-IP X-Forwarded-For`: keep `CF-Connecting-IP` only behind Cloudflare. Another proxy passes a visitor's `CF-Connecting-IP` through unchanged.
+
+Use `{client_ip}`, not `{remote_host}`, in rate limit keys.
 
 ## 🧪 Tests
 
@@ -525,6 +613,8 @@ The WAF and perimeter defenses are verified with the [go-ftw](https://github.com
 make test
 
 # Granular suites (faster feedback than the full run)
+make test-headers    # Security headers on every response, client_ip behind a proxy, guards next to handle blocks
+make test-crowdsec   # CrowdSec bouncer against a real Local API
 make test-waf        # Runs all 127 integration tests + live security header verification
 make test-baseline   # Runs 00-baseline (12 tests: clean traffic + false-positive resilience)
 make test-evasion    # Runs 01-evasion (6 tests: double-encoding, fullwidth, bypass vectors)

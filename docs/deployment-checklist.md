@@ -25,7 +25,7 @@ README Configuration section, Environment Variables table).
 | `SITE_ADDRESS` | `localhost` | Site address / server name | Set to your public domain when serving TLS via Let's Encrypt |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy target | Point to your real backend (service name on the compose network, or host:port) |
 | `ACME_EMAIL` | empty | Let's Encrypt certificate issuance | Set to a monitored mailbox (expiry warnings) |
-| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.10.0` | Image to run | Prefer an immutable digest (`@sha256:...`) in production |
+| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.11.0` | Image to run | Prefer an immutable digest (`@sha256:...`) in production |
 
 - [ ] `.env` exists and has real values (`cp .env.example .env`, then edit)
 - [ ] Runtime `Caddyfile` exists (`cp Caddyfile.example Caddyfile`) and matches
@@ -77,8 +77,8 @@ a container:
 
 - `/etc/caddy/Caddyfile` - site config for systemd, deployed from
   `deploy/systemd/Caddyfile.systemd` (hardened variant: admin API bound to
-  loopback only, `admin localhost:2019`). Do NOT reuse the compose runtime file - its admin bind
-  assumes the container network
+  loopback only, `admin localhost:2019`). Do NOT reuse the compose runtime file - its metrics
+  listener assumes the container network
 - `/etc/caddy/coraza.conf` and `/etc/caddy/owasp-crs/` - Coraza + CRS rules
   referenced by the Caddyfile `Include` directives
 - State lands in `/var/lib/caddy-waf` (systemd `StateDirectory=caddy-waf`)
@@ -95,7 +95,7 @@ a container:
 
    ```bash
    sudo -u caddy-waf caddy validate --config /etc/caddy/Caddyfile
-   # Works without the ACME_EMAIL drop-in: {$ACME_EMAIL:} defaults to empty;
+   # Works without the ACME_EMAIL drop-in: "{$ACME_EMAIL}" is then empty;
    # ACME_EMAIL is applied via the drop-in in step 4.
    ```
 
@@ -133,10 +133,10 @@ a container:
 - [ ] Container/service is running and restarted on failure
       (`restart: unless-stopped`, `Restart=on-failure`)
 - [ ] Healthcheck passes: compose probes `curl -fs http://127.0.0.1:2019/metrics`
-      every 30s (docker-compose.yml:40-45)
-- [ ] Admin `/metrics` is reachable only on the internal network - port 2019 is
-      **never** published to the host (Caddyfile.example:16-20); verify it is not
-      published: `docker compose ps` shows only 80/443 on the host
+      every 30s (docker-compose.yml:48-53)
+- [ ] Admin API is bound to loopback and `/metrics` (`:2020`) stays on the internal
+      network - neither port is published: `docker compose ps` shows only 80/443
+      on the host
 - [ ] systemd: admin API is bound to **loopback only** (Caddyfile.systemd:21-25) -
       `ss -ltn` shows 2019 listening on `127.0.0.1`, never `*`
 - [ ] WAF is in `DetectionOnly` (Caddyfile.example:56) unless your observation window

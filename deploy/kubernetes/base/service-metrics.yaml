@@ -12,6 +12,6 @@ spec:
     app.kubernetes.io/name: caddy-waf
   ports:
     - name: metrics
-      port: 2019
+      port: 2020
       targetPort: metrics
       protocol: TCP

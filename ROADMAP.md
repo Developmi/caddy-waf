@@ -46,7 +46,7 @@ Every completed item links to the exact commit or PR that delivered it — verif
 | 19. OWASP CRS v4.31.0, Base Digest & Stack Maintenance | → `v3.7.1` | Updated OWASP CRS to v4.31.0, refreshed `caddy:2.11.9` runtime multi-arch digest (`4851e54a...`), upgraded `go-ftw` to v2.7.0, and bumped observability stack images (VictoriaMetrics v1.157.0, Prometheus v3.16.0, Grafana 13.3.2). |
 | 20. CI consolidation & four-layer Trivy gate | → `v3.7.2` | Consolidated workflows into `lint.yml`/`test.yml`/`build.yml` (all checks via Make targets), four-layer Trivy gate (fs, config, base images, image) with per-arch SARIF, pinned uv/cosign/syft from `make tools`, tagged-reference verification and safer rollback, hardened compose stack, documentation aligned to the Developmi README standard; cosign identity is now `build.yml`. |
 
-**Observability note:** The same `metrics/prometheus.yml` feeds both backends (VictoriaMetrics via `-promscrape.config`, Prometheus via `--config.file`) — Caddy's `/metrics` output needs no changes. Admin `:2019` remains internal-only.
+**Observability note:** The same `metrics/prometheus.yml` feeds both backends (VictoriaMetrics via `-promscrape.config`, Prometheus via `--config.file`) — Caddy's `/metrics` output needs no changes. Metrics are served on `:2020`, internal only; the admin API stays on loopback.
 
 **coraza-caddy metrics status:** Up to `v2.6.1`, the plugin exports no `coraza_waf_*` metrics (upstream limitation tracked in [coraza-caddy#82](https://github.com/corazawaf/coraza-caddy/issues/82)). Visibility is provided via `caddy_http_*` series, dashboard WAF-mode indicators, and structured JSON audit logs on stdout.
 

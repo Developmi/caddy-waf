@@ -3,7 +3,7 @@
 
 services:
   caddy-waf:
-    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.10.0}
+    image: ${CADDY_WAF_IMAGE:-ghcr.io/developmi/caddy-waf:v3.11.0}
     container_name: caddy-waf
     user: "1337:1337"
     restart: unless-stopped
@@ -42,6 +42,9 @@ services:
       - SITE_ADDRESS=${SITE_ADDRESS:-localhost}
       # Backend upstream used by Caddyfile
       - BACKEND_UPSTREAM=${BACKEND_UPSTREAM:-example-app:80}
+      # CrowdSec bouncer (only used when the Caddyfile enables it)
+      - CROWDSEC_LAPI_URL=${CROWDSEC_LAPI_URL:-}
+      - CROWDSEC_API_KEY=${CROWDSEC_API_KEY:-}
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://127.0.0.1:2019/metrics || exit 1"]
       interval: 30s
@@ -81,8 +84,8 @@ services:
   # Observability profiles - NOT started by default, enable with --profile:
   #   VictoriaMetrics + Grafana: docker compose --profile observability-vm up -d
   #   Prometheus + Grafana:     docker compose --profile observability-prom up -d
-  # Both backends scrape the same metrics/prometheus.yml from caddy-waf:2019.
-  # SECURITY: port 2019 (Caddy admin /metrics) is never published to the host.
+  # Both backends scrape the same metrics/prometheus.yml from caddy-waf:2020.
+  # SECURITY: ports 2019 (admin) and 2020 (metrics) are never published to the host.
   # =============================================================================
 
   victoriametrics:

@@ -7,22 +7,55 @@
 # Global configuration
 {
     # Email for Let's Encrypt certificates
-    email {$ACME_EMAIL:}
+    email "{$ACME_EMAIL}"
     
     # Security order - WAF must be first
     order coraza_waf first
     order rate_limit before basicauth
+    # Guards use `error`: run it before every handle block, or a handle that
+    # takes the request silently skips them (README, "Guards and handle blocks").
+    order error before handle
 
-    # Expose the admin endpoint (serves /metrics for Caddy + Coraza WAF) on all
-    # interfaces so observability backends can scrape it over the internal Docker
-    # network. SECURITY: port 2019 must NEVER be published to the host - the
-    # admin API can accept config POSTs, so it stays strictly internal-only.
-    admin 0.0.0.0:2019
+    # CrowdSec bouncer: refuse addresses that your CrowdSec has banned. Off until
+    # you uncomment this block AND add `crowdsec` as a line in each site below.
+    # It matches client_ip, so behind a proxy enable the block after this one too.
+    # See README, "CrowdSec bouncer".
+    # >>> crowdsec
+    # order crowdsec first
+    # crowdsec {
+    #     api_url {$CROWDSEC_LAPI_URL}
+    #     api_key {env.CROWDSEC_API_KEY}
+    #     enable_caddy_error
+    # }
+    # <<< crowdsec
 
-    # Enable Caddy HTTP metrics collection (caddy_http_*); served on the admin
-    # /metrics endpoint. NOTE: this is a global option - the site-level
-    # "metrics" directive only serves the registry and must NOT be added.
+    # Behind Cloudflare or another proxy, uncomment so that client_ip (rate
+    # limiting, WAF logs) is the visitor and not the proxy. Trust only your
+    # proxy's ranges; the list below is https://www.cloudflare.com/ips/
+    # (check it for changes). Keep CF-Connecting-IP only behind Cloudflare.
+    # >>> trusted proxy
+    # servers {
+    #     trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+    #     trusted_proxies_strict
+    #     client_ip_headers CF-Connecting-IP X-Forwarded-For
+    # }
+    # <<< trusted proxy
+
+    # The admin API accepts config POSTs without authentication, so it stays on
+    # loopback: the backend shares the Docker network and must not reach it.
+    # Metrics are served apart, on :2020 (below). Only caddy-waf-ui needs
+    # `admin 0.0.0.0:2019`, and then no untrusted container may share a network.
+    admin localhost:2019
+
+    # Enable Caddy HTTP metrics collection (caddy_http_*); served on :2020.
+    # NOTE: this global option collects; the "metrics" directive below serves.
     metrics
+
+    # Name the scrape listener, so that the dashboard can leave it out. Without
+    # it, Caddy would name it srv0 and count the scraper as your traffic.
+    servers :2020 {
+        name metrics
+    }
 
     # Structured JSON logging for observability
     log {
@@ -32,6 +65,12 @@
             time_format "iso8601"
         }
     }
+}
+
+# Metrics for Prometheus / VictoriaMetrics, on the internal network only.
+# NEVER publish port 2020 to the host.
+:2020 {
+    metrics /metrics
 }
 
 # WAF Configuration Block
@@ -75,10 +114,11 @@
 
 # Reusable Security Headers Snippet
 # ---------------------------------
-(security_headers) {
+(security_header_fields) {
     header {
         # Information disclosure suppression
         -Server
+        -Via
         -X-Powered-By
         -X-AspNet-Version
 
@@ -95,12 +135,23 @@
     }
 }
 
+# Errors (WAF block, rate limit 429, guard 403, upstream 502) leave the normal
+# route, so the headers are applied there too. A `handle_errors` of yours with
+# status codes replaces this one: import security_header_fields in it.
+# Import at site level, not inside handle or route.
+(security_headers) {
+    import security_header_fields
+    handle_errors {
+        import security_header_fields
+    }
+}
+
 # Reusable Rate Limiting Snippet (caddy-ratelimit)
 # -----------------------------------------------
 (rate_limiting) {
     rate_limit {
         zone default {
-            key {remote_host}
+            key {client_ip}
             events 100
             window 1m
         }
@@ -150,6 +201,18 @@
     }
 }
 
+# Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
+# ------------------------------------------------------------------------------
+(sensitive_paths) {
+    # Dotfiles at the root, and .git/, .aws/, .docker/ and .env at any depth (a
+    # nested .gitignore or .github/ is left alone). Dumps and config files also with a trailing slash
+    # or suffix (`/app.conf/`), which a backend may resolve to the same file.
+    @sensitive_paths {
+        path_regexp (?i)^/\.(git|env|aws|docker)|/\.(git|aws|docker)($|/)|/\.env($|[./?;~_-])|\.(sql|htpasswd|bak|conf)($|[/?;#\\\s])
+    }
+    error @sensitive_paths "Forbidden" 403
+}
+
 # Example 1: Simple static site with WAF
 # ---------------------------------------
 example.com, www.example.com {
@@ -161,11 +224,7 @@ example.com, www.example.com {
         protocols tls1.2 tls1.3
     }
 
-    # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
-    @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
-    }
-    respond @sensitive_paths "Forbidden" 403
+    import sensitive_paths
 
     respond "Caddy with Coraza WAF is working!" 200
 }
@@ -180,16 +239,12 @@ api.example.com {
         protocols tls1.2 tls1.3
     }
 
-    # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
-    @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
-    }
-    respond @sensitive_paths "Forbidden" 403
+    import sensitive_paths
 
     # Dedicated API rate limit zone (e.g. 60 requests per minute per IP)
     rate_limit {
         zone api_zone {
-            key {remote_host}
+            key {client_ip}
             events 60
             window 1m
         }
@@ -197,8 +252,6 @@ api.example.com {
 
     reverse_proxy example-app:80 {
         import upstream_resilience
-        # Configure trusted proxies explicitly if there is an upstream LB.
-        # trusted_proxies static private_ranges
     }
 }
 
@@ -213,11 +266,7 @@ assets.example.com {
         protocols tls1.2 tls1.3
     }
 
-    # Native perimeter hardening
-    @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
-    }
-    respond @sensitive_paths "Forbidden" 403
+    import sensitive_paths
 
     root * /usr/share/caddy
     file_server
@@ -234,11 +283,7 @@ app.example.com {
         protocols tls1.2 tls1.3
     }
 
-    # Native perimeter hardening
-    @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
-    }
-    respond @sensitive_paths "Forbidden" 403
+    import sensitive_paths
 
     root * /var/www/html
     php_fastcgi php-fpm:9000
@@ -259,11 +304,7 @@ ws.example.com {
         protocols tls1.2 tls1.3
     }
 
-    # Native perimeter hardening
-    @sensitive_paths {
-        path /.git* /.env* /.aws* /.docker* *.sql *.htpasswd *.bak *.conf
-    }
-    respond @sensitive_paths "Forbidden" 403
+    import sensitive_paths
 
     reverse_proxy websocket-backend:8080 {
         # response_header_timeout only bounds the initial 101 upgrade handshake,

@@ -9,4 +9,4 @@ global:
 scrape_configs:
   - job_name: caddy
     static_configs:
-      - targets: ["caddy-waf:2019"]
+      - targets: ["caddy-waf:2020"]

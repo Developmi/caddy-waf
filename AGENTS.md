@@ -5,7 +5,7 @@
 - **Base image**: Caddy 2.11.9 (Alpine-based)
 - **WAF Engine**: Coraza WAF v3.9.0 (via coraza-caddy plugin v2.7.1 with `coraza/v3` replace)
 - **Rule Set**: OWASP CRS 4.32.0
-- **Additional plugins**: caddy-ratelimit (0.1.0, pinned 5625512), caddy-dns/cloudflare (0.2.4)
+- **Additional plugins**: caddy-ratelimit (0.1.0, pinned 5625512), caddy-dns/cloudflare (0.2.4), caddy-crowdsec-bouncer/http (pinned ec11037)
 - **Language**: Go (build-time only via xcaddy builder image)
 - **Orchestration**: Docker Compose
 
@@ -43,11 +43,11 @@
 
 ## Conventions
 - Commit style: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`)
-- Versioning: Semantic Versioning (v3.10.0 current)
+- Versioning: Semantic Versioning (v3.11.0 current)
 - Branch naming: `feat/desc`, `fix/desc`, `docs/desc`, `chore/desc`, `ci/desc`
 - go-ftw integration tests via `make test-waf` (127 tests across 14 CRS families, baseline, false positives, perimeter hardening) + live header validation (CSP, HSTS, no banners) + active rate limit burst test + bare-boot regression + kernel asserts (`make test-kernel`)
 - WAF default: DetectionOnly (change to On after 7-14 day observation window)
-- Observability profiles (not in default `up`): `docker compose --profile observability-vm up -d` (VictoriaMetrics + Grafana) | `--profile observability-prom up -d` (Prometheus + Grafana); both scrape the same metrics/prometheus.yml from caddy-waf:2019 — admin /metrics must stay internal-only (never publish 2019)
+- Observability profiles (not in default `up`): `docker compose --profile observability-vm up -d` (VictoriaMetrics + Grafana) | `--profile observability-prom up -d` (Prometheus + Grafana); both scrape the same metrics/prometheus.yml from caddy-waf:2020 — admin (2019, loopback) and metrics (2020) are never published
 
 ## Key Gotchas
 - Caddyfile is runtime config mounted at `/etc/caddy/Caddyfile:ro`

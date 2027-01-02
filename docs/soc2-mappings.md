@@ -14,7 +14,7 @@ project does not claim controls it does not have.
 |-------------|----------------|----------|
 | Restrict access to systems and data | Container runs as non-root `1337:1337`, drops all capabilities except `NET_BIND_SERVICE`, `no-new-privileges`, read-only rootfs, tmpfs mounted `noexec` | docker-compose.yml, service `caddy-waf` (`user`, `cap_drop`, `cap_add`, `security_opt`, `read_only`, `tmpfs`) |
 | Apply least privilege to the host process (bare-metal) | systemd unit runs as dedicated `caddy-waf` user with `AmbientCapabilities=CAP_NET_BIND_SERVICE` only, `NoNewPrivileges=true`, `ProtectSystem=strict`, `PrivateTmp`, syscall filtering | deploy/systemd/caddy-waf.service, `[Service]` section |
-| Prevent unauthorized exposure of management interfaces | Caddy admin API (`:2019`, serves `/metrics`) is bound inside the internal Docker network only - never published to the host; Grafana bound to loopback | Caddyfile.example, global options block (`admin`); docker-compose.yml, `ports` of services `caddy-waf` and Grafana |
+| Prevent unauthorized exposure of management interfaces | Caddy admin API (`:2019`) is bound to loopback and `/metrics` (`:2020`) stays on the internal Docker network - neither is published to the host; Grafana bound to loopback | Caddyfile.example, global options block (`admin`); docker-compose.yml, `ports` of services `caddy-waf` and Grafana |
 | Secure configuration of security components | WAF defaults to `SecRuleEngine DetectionOnly` - new deployments observe before enforcing, reducing the blast radius of misconfiguration | Caddyfile.example, `(waf)` snippet (`SecRuleEngine DetectionOnly`) |
 
 ## CC7 - Monitoring, detection & incident response
