@@ -5,22 +5,29 @@ FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399
 ENV GOTOOLCHAIN=go1.27.5
 
 # Build args for deterministic plugin references.
+# caddy-crowdsec-bouncer: https://github.com/hslatman/caddy-crowdsec-bouncer (pinned by commit SHA,
+# v0.15.2 plus the fix that stops following LAPI redirects; only the http module, no layer4)
 # coraza-caddy: https://github.com/corazawaf/coraza-caddy/releases/tag/v2.7.1
 # caddy-ratelimit: https://github.com/mholt/caddy-ratelimit (no release tags beyond v0.1.0 - pinned by commit SHA)
 # caddy-dns/cloudflare: https://github.com/caddy-dns/cloudflare/releases/tag/v0.2.4
 ARG CORAZA_CADDY_REF=v2.7.1
 ARG CADDY_RATELIMIT_REF=5625512
 ARG CADDY_DNS_CLOUDFLARE_REF=v0.2.4
+ARG CADDY_CROWDSEC_REF=ec11037
 
 # Build Caddy with fully pinned plugin refs and security replacements.
+# kaptinlin/jsonschema stays on the version coraza is built against: the CrowdSec
+# library pulls a newer one that coraza v3.9.0 does not compile with.
 RUN xcaddy build \
     --with github.com/corazawaf/coraza-caddy/v2@${CORAZA_CADDY_REF} \
     --with github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_REF} \
     --with github.com/caddy-dns/cloudflare@${CADDY_DNS_CLOUDFLARE_REF} \
+    --with github.com/hslatman/caddy-crowdsec-bouncer/http@${CADDY_CROWDSEC_REF} \
     --replace github.com/corazawaf/coraza/v3=github.com/corazawaf/coraza/v3@v3.9.0 \
     --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
     --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.9 \
-    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0 \
+    --replace github.com/kaptinlin/jsonschema=github.com/kaptinlin/jsonschema@v0.4.6
 
 # Final Stage
 # caddy:2.11.9 pinned to its multi-arch index digest (tag comment for readability)
@@ -34,10 +41,10 @@ LABEL org.opencontainers.image.description="Production-ready Caddy web server wi
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL org.opencontainers.image.title="caddy-waf"
 LABEL org.opencontainers.image.vendor="Developmi"
-LABEL org.opencontainers.image.version="3.10.0"
+LABEL org.opencontainers.image.version="3.11.0"
 LABEL maintainer="Miguel Lozano"
 LABEL vendor="Developmi"
-LABEL version="3.10.0"
+LABEL version="3.11.0"
 LABEL waf.coraza.version="2.7.1"
 LABEL waf.owasp-crs.version="4.32.0"
 

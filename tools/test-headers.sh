@@ -136,10 +136,12 @@ SITE
     # WAF off so that only the Caddy guard can answer.
     sed 's/SecRuleEngine On/SecRuleEngine Off/' "$TMP/direct" >"$TMP/guard"
     start "$TMP/guard"
-    for path in /.env /app/.env /a/.git/config /app.conf /app.conf/ /dump.sql/ /site.bak%3f /app.conf%3b; do
+    for path in /.env /app/.env /a/.git/config /app.conf /app.conf/ /dump.sql/ /site.bak%3f /app.conf%3b \
+        /dump.sql%23 /app.conf%5c /a/.env.local /a/.aws/credentials /.gitignore; do
         expect "guard $path" "403" "$(code "$BASE$path")"
     done
-    for path in / /app.conf.js /bakery /config; do
+    # Viewing repository files (Gitea and similar) must keep working.
+    for path in / /app.conf.js /bakery /config /repo/src/.gitignore /repo/src/.github/ci.yml; do
         expect "guard lets $path through" "200" "$(code "$BASE$path")"
     done
 

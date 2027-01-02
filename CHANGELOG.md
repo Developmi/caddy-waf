@@ -5,20 +5,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
-Configuration, tests and docs only: the published image is unchanged. If you copied `Caddyfile.example` or `Caddyfile.systemd`, apply the same changes to your Caddyfile.
+## [3.11.0] - 2027-01-02
+
+### Upgrading from 3.10.0
+
+Pulling the new image alone changes nothing: CrowdSec stays off and your Caddyfile behaves as before. The following only applies if you adopt the new `Caddyfile.example` or `metrics/prometheus.yml`:
+
+1. Update both together. Metrics moved from `caddy-waf:2019` to `caddy-waf:2020`; with only one of them updated, scraping stops.
+2. The admin API is now on loopback. Anything that reached it over the Docker network (caddy-waf-ui, a remote `caddy reload`, your own scripts) needs `admin 0.0.0.0:2019` again; keep untrusted containers off that network.
+3. If you have your own guards next to `handle` blocks, switch them to `error` and add `order error before handle`.
+
+If you copied `Caddyfile.example` or `Caddyfile.systemd`, apply the same changes to your Caddyfile.
 
 ### Security
 
 - Guards now use `error` with `order error before handle`. The previous `respond` guard never ran for requests taken by a `handle` block (this was the case in the Kubernetes CI overlay).
 - Security headers are now applied to error responses (WAF block, rate limit `429`, guard `403`, upstream `502`), which also stops them from sending `Server: Caddy`.
 - The compose template keeps the admin API on loopback: any container on the network, including the backend, could read and replace the configuration. Metrics moved to `:2020`; update your `prometheus.yml` with your Caddyfile.
-- The sensitive file guard now covers dotfiles at any depth and suffixes such as `/app.conf/`.
+- The sensitive file guard now covers `.git/`, `.aws/`, `.docker/` and `.env` at any depth and suffixes such as `/app.conf/`.
 - `Via` is removed from proxied responses.
 - Rate limiting now keys on `{client_ip}` instead of `{remote_host}`, so that clients behind a trusted proxy no longer share one bucket.
 
 ### Added
 
 - Documented trusted proxy block (Cloudflare) in both templates.
+- CrowdSec bouncer (`hslatman/caddy-crowdsec-bouncer` `ec11037`, HTTP package) compiled into the image, off until configured, with `make test-crowdsec`. `kaptinlin/jsonschema` is held at `v0.4.6`, the version Coraza builds against.
 - `make test-headers`: headers, client address and guard tests against the real image, part of `make test`.
 
 ## [3.10.0] - 2026-12-26

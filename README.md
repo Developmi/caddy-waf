@@ -87,14 +87,14 @@ Since v3.0.0 the image is built with xcaddy on a current Caddy core (2.11.9, see
 ### One command
 
 ```bash
-make test   # 127 WAF integration tests + header and guard tests + bare-boot + kernel asserts (no lint, no Trivy)
+make test   # 127 WAF integration tests + header, guard and CrowdSec tests + bare-boot + kernel asserts (no lint, no Trivy)
 ```
 
 ### Step by step
 
 ```bash
 # 1. Pull the image
-docker pull ghcr.io/developmi/caddy-waf:v3.10.0
+docker pull ghcr.io/developmi/caddy-waf:v3.11.0
 
 # 2. Create the environment file (edit domain, backend and image values)
 cp .env.example .env
@@ -113,6 +113,7 @@ docker build -t your-registry/your-caddy-waf:custom \
   --build-arg CORAZA_CADDY_REF=v2.7.1 \
   --build-arg CADDY_RATELIMIT_REF=5625512 \
   --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
+  --build-arg CADDY_CROWDSEC_REF=ec11037 \
   .
 ```
 
@@ -246,10 +247,10 @@ Scan the published image:
 
 ```bash
 # Scan image with Trivy
-docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.10.0
+docker run --rm aquasec/trivy image ghcr.io/developmi/caddy-waf:v3.11.0
 
 # Scan with Docker Scout
-docker scout quickview ghcr.io/developmi/caddy-waf:v3.10.0
+docker scout quickview ghcr.io/developmi/caddy-waf:v3.11.0
 ```
 
 Verify the image signature, SBOM attestation and build provenance with the commands in [Supply chain verification](#supply-chain-verification), and run the 127-case suite with `make test` (see [Tests](#-tests)).
@@ -274,6 +275,7 @@ docker build \
   --build-arg CORAZA_CADDY_REF=v2.7.1 \
   --build-arg CADDY_RATELIMIT_REF=5625512 \
   --build-arg CADDY_DNS_CLOUDFLARE_REF=v0.2.4 \
+  --build-arg CADDY_CROWDSEC_REF=ec11037 \
   -t caddy-waf:custom .
 ```
 
@@ -496,7 +498,7 @@ volumes:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.10.0` | Caddy WAF image reference |
+| `CADDY_WAF_IMAGE` | `ghcr.io/developmi/caddy-waf:v3.11.0` | Caddy WAF image reference |
 | `EXAMPLE_APP_IMAGE` | `traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44` | Demo backend image |
 | `SITE_ADDRESS` | `localhost` | Site address/server name used by Caddy |
 | `BACKEND_UPSTREAM` | `example-app:80` | Reverse proxy backend upstream |
@@ -511,10 +513,56 @@ volumes:
 > **Note:** `caddy-ratelimit` development is active but releases are not tagged beyond `v0.1.0`. This image pins the module by commit SHA (`5625512`) to include post-tag fixes. See [Dockerfile](./Dockerfile) for the pinned reference.
 
 - `github.com/caddy-dns/cloudflare@v0.2.4` - Cloudflare DNS for ACME challenges
+- `github.com/hslatman/caddy-crowdsec-bouncer/http@ec11037` - CrowdSec decisions (off until configured)
 
 > **Security headers** are handled via Caddy's native `header` directive - no external plugin needed.
 
 ---
+
+## CrowdSec bouncer
+
+The image includes [`hslatman/caddy-crowdsec-bouncer`](https://github.com/hslatman/caddy-crowdsec-bouncer) (Apache 2.0), which refuses the addresses your CrowdSec Local API has banned. It does nothing until you configure it. It matches `client_ip`, so it also works behind Cloudflare, where a firewall bouncer cannot block web visitors.
+
+1. Create a key: `cscli bouncers add caddy-waf`.
+2. Give Caddy `CROWDSEC_LAPI_URL` and `CROWDSEC_API_KEY` (with Docker Compose, add them to the `caddy-waf` service `environment`).
+3. Uncomment the `crowdsec` block in the global options of `Caddyfile.example`, and the `trusted proxy` block if a proxy is in front.
+4. Add `crowdsec` as a line in every site to protect.
+
+```caddyfile
+{
+    order coraza_waf first
+    order crowdsec first          # declared last, so it runs before the WAF
+    crowdsec {
+        api_url {$CROWDSEC_LAPI_URL}
+        api_key {env.CROWDSEC_API_KEY}
+        enable_caddy_error        # blocked responses get your security headers
+    }
+}
+
+example.com {
+    crowdsec
+    import waf
+    # ...
+}
+```
+
+To read the key from a file (for example a Docker secret), use `api_key {file./run/secrets/crowdsec_api_key}`.
+
+Behaviour to know before you rely on it:
+
+| Situation | What happens to traffic |
+| --- | --- |
+| CrowdSec unreachable when Caddy starts | Caddy starts and **allows everything** until the first pull succeeds (a warning is logged). Retries back off up to 2 minutes. `enable_hard_fails` refuses to start instead. |
+| CrowdSec stops while Caddy runs | The last list stays in force. New bans do not arrive, and **bans do not expire or get removed** until CrowdSec is back. |
+| A new or removed decision | Applies after the next pull (`ticker_interval`, 60s by default). |
+| Open websockets | A ban applies to new requests; established connections are not closed. |
+| Caddy reload or restart | The list is pulled again; requests are allowed until it arrives. |
+
+**Lifting a ban while CrowdSec is down.** `cscli decisions delete` needs CrowdSec running, and Caddy keeps its last list. Bring CrowdSec back if you can. Otherwise restart Caddy (`docker compose restart caddy-waf`): it starts with an empty list, so **every** ban is lifted until CrowdSec answers again.
+
+- An IPv4-mapped address (`::ffff:203.0.113.7`) does not match an IPv4 ban. Only a trusted proxy can send that form.
+- With 15,000 banned addresses, memory grew by about 6 MiB and no latency difference was measurable.
+- AppSec is not used: Coraza is the WAF. The module's AppSec and layer 4 code is compiled in by its HTTP package and stays inactive unless configured.
 
 ## Guards and handle blocks
 
@@ -564,6 +612,7 @@ make test
 
 # Granular suites (faster feedback than the full run)
 make test-headers    # Security headers on every response, client_ip behind a proxy, guards next to handle blocks
+make test-crowdsec   # CrowdSec bouncer against a real Local API
 make test-waf        # Runs all 127 integration tests + live security header verification
 make test-baseline   # Runs 00-baseline (12 tests: clean traffic + false-positive resilience)
 make test-evasion    # Runs 01-evasion (6 tests: double-encoding, fullwidth, bypass vectors)

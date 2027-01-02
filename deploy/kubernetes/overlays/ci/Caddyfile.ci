@@ -83,10 +83,11 @@
     }
 
     # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
-    # Dotfiles at any depth; dumps and config files also with a trailing slash
+    # Dotfiles at the root, and .git/, .aws/, .docker/ and .env at any depth (a
+    # nested .gitignore or .github/ is left alone). Dumps and config files also with a trailing slash
     # or suffix (`/app.conf/`), which a backend may resolve to the same file.
     @sensitive_paths {
-        path_regexp (?i)/\.(git|env|aws|docker)|\.(sql|htpasswd|bak|conf)($|[/?;\s])
+        path_regexp (?i)^/\.(git|env|aws|docker)|/\.(git|aws|docker)/|/\.env($|[./?;])|\.(sql|htpasswd|bak|conf)($|[/?;#\\\s])
     }
     error @sensitive_paths "Forbidden" 403
 

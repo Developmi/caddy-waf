@@ -67,7 +67,7 @@ This project uses:
 Verify the image signature, the SBOM attestation and the build provenance before pulling in production. Release images are signed by the `build.yml` workflow on the release **tag** (`@refs/tags/vX.Y.Z`), not on `main`, so match the identity with a regular expression:
 
 ```bash
-IMAGE=ghcr.io/developmi/caddy-waf@sha256:<digest>   # or a tag such as :v3.10.0
+IMAGE=ghcr.io/developmi/caddy-waf@sha256:<digest>   # or a tag such as :v3.11.0
 IDENTITY='^https://github\.com/Developmi/caddy-waf/\.github/workflows/build\.yml@refs/tags/v.*$'
 ISSUER=https://token.actions.githubusercontent.com
 
@@ -439,6 +439,7 @@ It needs an authenticated `gh`. Bump drifted pins in a reviewed pull request; ch
 | **2026-11-07** | caddy-waf **v3.6.4** released - Upgraded golang.org/x/net to v0.62.0 (mitigating CVE-2026-78661) |
 | **2026-11-16** | Caddy 2.11.9 released - fixes GHSA-r766-rf9f-588h, GHSA-f278-mgc7-46j3, GHSA-25cw-38mq-q7m6, GHSA-69hv-5jfc-mvmv, GHSA-jf74-f69g-hcj9, GHSA-8qx7-j2v2-x6q5, GHSA-q34h-28rj-5hjm |
 | **2026-11-16** | Go 1.27.4 toolchain adopted - fixes CVE-2026-97054, CVE-2026-97043, CVE-2026-97042, CVE-2026-97041; go-jose/v4 bumped to v4.1.9, Trivy v0.76.2 |
+| **2027-01-02** | caddy-waf **v3.11.0** prepared - CrowdSec bouncer (`ec11037`, off by default), compose admin API on loopback, guards and security headers on error responses |
 | **2026-12-26** | caddy-waf **v3.10.0** released - Coraza WAF `v3.9.0` (1 High + 17 Medium GHSAs), OWASP CRS `v4.32.0` (10 GHSAs), Grafana `13.4.1`, VictoriaMetrics `v1.159.0`, 127-test integration suite |
 
 ---

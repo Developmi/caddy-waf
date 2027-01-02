@@ -16,6 +16,19 @@
     # takes the request silently skips them (README, "Guards and handle blocks").
     order error before handle
 
+    # CrowdSec bouncer: refuse addresses that your CrowdSec has banned. Off until
+    # you uncomment this block AND add `crowdsec` as a line in each site below.
+    # It matches client_ip, so behind a proxy enable the block after this one too.
+    # See README, "CrowdSec bouncer".
+    # >>> crowdsec
+    # order crowdsec first
+    # crowdsec {
+    #     api_url {$CROWDSEC_LAPI_URL}
+    #     api_key {env.CROWDSEC_API_KEY}
+    #     enable_caddy_error
+    # }
+    # <<< crowdsec
+
     # Behind Cloudflare or another proxy, uncomment so that client_ip (rate
     # limiting, WAF logs) is the visitor and not the proxy. Trust only your
     # proxy's ranges; the list below is https://www.cloudflare.com/ips/
@@ -183,10 +196,11 @@
 # Native perimeter hardening: block sensitive files and dotfiles (defense in depth)
 # ------------------------------------------------------------------------------
 (sensitive_paths) {
-    # Dotfiles at any depth; dumps and config files also with a trailing slash
+    # Dotfiles at the root, and .git/, .aws/, .docker/ and .env at any depth (a
+    # nested .gitignore or .github/ is left alone). Dumps and config files also with a trailing slash
     # or suffix (`/app.conf/`), which a backend may resolve to the same file.
     @sensitive_paths {
-        path_regexp (?i)/\.(git|env|aws|docker)|\.(sql|htpasswd|bak|conf)($|[/?;\s])
+        path_regexp (?i)^/\.(git|env|aws|docker)|/\.(git|aws|docker)/|/\.env($|[./?;])|\.(sql|htpasswd|bak|conf)($|[/?;#\\\s])
     }
     error @sensitive_paths "Forbidden" 403
 }
