@@ -194,8 +194,11 @@ SITE
         "$(body -H 'CF-Connecting-IP: 2001:db8::1' -H 'X-Forwarded-For: 203.0.113.7' "$BASE/")"
     code -H 'CF-Connecting-IP: 203.0.113.99' "$BASE/?id=1%27%20OR%20%271%27=%271" >/dev/null
     sleep 1
+    # Captured first: grep -q on a pipe exits at the match and, under pipefail,
+    # the writer's SIGPIPE turns that match into a failure.
+    logs="$(docker logs "$NAME" 2>&1)"
     expect "WAF log records the client address" "yes" \
-        "$(docker logs "$NAME" 2>&1 | grep -q '"client_ip":"203.0.113.99"' && echo yes || echo no)"
+        "$(grep -q '"client_ip":"203.0.113.99"' <<<"$logs" && echo yes || echo no)"
     for _ in $(seq 1 20); do code -H 'CF-Connecting-IP: 203.0.113.50' "$BASE/" >/dev/null; done
     expect "busy client is limited" "429" "$(code -H 'CF-Connecting-IP: 203.0.113.50' "$BASE/")"
     expect "another client behind the same proxy is not" "200" \

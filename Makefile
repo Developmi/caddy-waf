@@ -435,7 +435,7 @@ check-exceptions: tools
 		( if ([$$st | scan("Extended [0-9-]+:")] | length) >= 3 then "HIGH \($$id): extended 3+ times; needs review" else empty end )')" \
 		|| { echo "FAIL: cannot parse $$f"; exit 1; }; \
 	[ -z "$$out" ] || echo "$$f: $$out"; \
-	if echo "$$out" | grep -q '^FAIL'; then rc=1; fi; done; exit $$rc
+	if grep -q '^FAIL' <<<"$$out"; then rc=1; fi; done; exit $$rc
 	@echo "✓ Trivy exceptions are valid."
 
 define DOCKERIGNORE_CHECK
