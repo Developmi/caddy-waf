@@ -323,7 +323,7 @@ vulnerabilities:
       scan-image does not need this entry. Scope:
       - caddy:2.11.9 and caddy:2.11.9-builder: libssl3/libcrypto3 3.5.9-r0 (Alpine 3.24.4); builder stage only for
         the -builder tag, and the final caddy-waf image is rebuilt with 3.5.9-r2.
-      - grafana/grafana:13.4.1: optional observability profile, not in default 'docker compose up'; 13.3.2 is the
+      - grafana/grafana:13.4.1: optional observability profile, not in default 'docker compose up'; 13.4.1 is the
         latest release.
       - victoriametrics/victoria-metrics:v1.159.0: optional observability profile (Alpine 3.24.3 base); v1.159.0 is
         the latest tag.
