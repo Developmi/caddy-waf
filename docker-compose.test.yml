@@ -7,7 +7,10 @@ services:
     build: .
     image: caddy-waf:local
     container_name: caddy-waf-test
-    ports:
+    # Replace, not append: nothing tests 443, and it may be taken on a runner.
+    # go-ftw still opens a connection on port 80.
+    ports: !override
+      - "127.0.0.1:80:80"
       - "127.0.0.1:9090:80"
     volumes:
       - ./tests/Caddyfile.test:/etc/caddy/Caddyfile:ro
