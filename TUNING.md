@@ -359,7 +359,7 @@ reverse_proxy {
 
 ### Caddy Metrics (admin /metrics)
 
-The Caddy admin endpoint (`:2019/metrics`) exposes Prometheus metrics. With the
+The metrics listener of `Caddyfile.example` (`:2020/metrics`) exposes Prometheus metrics. With the
 observability stack enabled, scrape this endpoint with either backend:
 
 - `caddy_http_requests_total` - Total requests (labels: server, handler, method)

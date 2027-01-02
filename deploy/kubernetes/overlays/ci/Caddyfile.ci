@@ -2,12 +2,16 @@
     order coraza_waf first
     order rate_limit before basicauth
     order error before handle
-    admin 0.0.0.0:2019
+    admin localhost:2019
     metrics
     log {
         output stdout
         format json
     }
+}
+
+:2020 {
+    metrics /metrics
 }
 
 (waf) {
@@ -87,7 +91,7 @@
     # nested .gitignore or .github/ is left alone). Dumps and config files also with a trailing slash
     # or suffix (`/app.conf/`), which a backend may resolve to the same file.
     @sensitive_paths {
-        path_regexp (?i)^/\.(git|env|aws|docker)|/\.(git|aws|docker)/|/\.env($|[./?;])|\.(sql|htpasswd|bak|conf)($|[/?;#\\\s])
+        path_regexp (?i)^/\.(git|env|aws|docker)|/\.(git|aws|docker)($|/)|/\.env($|[./?;~_-])|\.(sql|htpasswd|bak|conf)($|[/?;#\\\s])
     }
     error @sensitive_paths "Forbidden" 403
 

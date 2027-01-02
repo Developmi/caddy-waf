@@ -36,7 +36,7 @@ spec:
             matchLabels:
               app.kubernetes.io/component: monitoring
       ports:
-        - port: 2019
+        - port: 2020
           protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1

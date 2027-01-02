@@ -67,7 +67,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(caddy_http_requests_total{server=\"srv0\"}[$__rate_interval]))",
+          "expr": "sum(rate(caddy_http_requests_total{server!=\"metrics\"}[$__rate_interval]))",
           "legendFormat": "req/s",
           "range": true,
           "refId": "A"
@@ -121,7 +121,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum(rate(caddy_http_request_duration_seconds_bucket{server=\"srv0\"}[$__rate_interval])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(caddy_http_request_duration_seconds_bucket{server!=\"metrics\"}[$__rate_interval])) by (le))",
           "legendFormat": "p95",
           "range": true,
           "refId": "A"
@@ -189,7 +189,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (code) (rate(caddy_http_request_duration_seconds_count{server=\"srv0\"}[$__rate_interval]))",
+          "expr": "sum by (code) (rate(caddy_http_request_duration_seconds_count{server!=\"metrics\"}[$__rate_interval]))",
           "legendFormat": "{{code}}",
           "range": true,
           "refId": "A"
@@ -259,7 +259,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(caddy_http_requests_in_flight{server=\"srv0\"})",
+          "expr": "sum(caddy_http_requests_in_flight{server!=\"metrics\"})",
           "legendFormat": "in-flight",
           "range": true,
           "refId": "A"
@@ -395,7 +395,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(caddy_http_response_size_bytes_sum{server=\"srv0\"}[$__rate_interval]))",
+          "expr": "sum(rate(caddy_http_response_size_bytes_sum{server!=\"metrics\"}[$__rate_interval]))",
           "legendFormat": "B/s",
           "range": true,
           "refId": "A"
@@ -465,7 +465,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(caddy_http_request_errors_total{server=\"srv0\"}[$__rate_interval]))",
+          "expr": "sum(rate(caddy_http_request_errors_total{server!=\"metrics\"}[$__rate_interval]))",
           "legendFormat": "errors/s",
           "range": true,
           "refId": "A"

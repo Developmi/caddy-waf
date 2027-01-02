@@ -11,11 +11,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 Pulling the new image alone changes nothing: CrowdSec stays off and your Caddyfile behaves as before. The following only applies if you adopt the new `Caddyfile.example` or `metrics/prometheus.yml`:
 
-1. Update both together. Metrics moved from `caddy-waf:2019` to `caddy-waf:2020`; with only one of them updated, scraping stops.
-2. The admin API is now on loopback. Anything that reached it over the Docker network (caddy-waf-ui, a remote `caddy reload`, your own scripts) needs `admin 0.0.0.0:2019` again; keep untrusted containers off that network.
-3. If you have your own guards next to `handle` blocks, switch them to `error` and add `order error before handle`.
+1. Kubernetes (`deploy/kubernetes/base`): the metrics port of the Deployment, Service and NetworkPolicy is now `2020`; apply the manifests together with the new Caddyfile.
+2. Update `Caddyfile.example`, `metrics/prometheus.yml` and `grafana/dashboards/caddy-waf.json` together. Metrics moved from `caddy-waf:2019` to `caddy-waf:2020`, and the dashboard now counts every server except the one named `metrics`.
+3. The admin API is now on loopback. Anything that reached it over the Docker network (caddy-waf-ui, a remote `caddy reload`, your own scripts) needs `admin 0.0.0.0:2019` again; keep untrusted containers off that network.
+4. If you have your own guards next to `handle` blocks, switch them to `error` and add `order error before handle`.
 
 If you copied `Caddyfile.example` or `Caddyfile.systemd`, apply the same changes to your Caddyfile.
+
+### Fixed
+
+- `Caddyfile.example` and `Caddyfile.systemd` start with `ACME_EMAIL` empty or unset.
+- The Kubernetes base probes and metrics Service follow the metrics port.
+- The dashboard no longer counts scrape requests as site traffic.
 
 ### Security
 

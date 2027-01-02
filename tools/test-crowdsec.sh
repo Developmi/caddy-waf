@@ -118,7 +118,15 @@ expect "address not framed by prepending it" "200" \
 # Only a trusted proxy can send it (Cloudflare and direct clients never do).
 expect "IPv4-mapped form of a banned address" "200" "$(as ::ffff:203.0.113.7 "$BASE/")"
 # Addresses a proxy should never send must not turn into a way past the ban list.
-expect "address with a port" "200" "$(as 203.0.113.8:443 "$BASE/")"
+expect "banned address with a port" "403" "$(as 203.0.113.7:443 "$BASE/")"
+# The ban comes before the WAF: an attack from a banned address is never inspected.
+expect "banned attacker" "403" "$(as 203.0.113.7 "$BASE/?id=1%27%20OR%20%271%27=%271")"
+sleep 1
+sqli_rule() { docker logs "$NAME" 2>&1 | grep -c '942100' || true; }
+expect "WAF does not inspect banned requests" "0" "$(sqli_rule)"
+expect "the same attack from another address reaches the WAF" "403" "$(as 203.0.113.8 "$BASE/?id=1%27%20OR%20%271%27=%271")"
+sleep 1
+expect "and the WAF records it" "yes" "$([[ "$(sqli_rule)" -gt 0 ]] && echo yes || echo no)"
 headers="$(curl -s -D - -o /dev/null --max-time 5 -H 'CF-Connecting-IP: 203.0.113.7' "$BASE/" | tr -d '\r')"
 expect "security headers on the blocked response" "1" "$(grep -ci '^X-Frame-Options: DENY' <<<"$headers" || true)"
 expect "no banner on the blocked response" "0" "$(grep -ciE '^(Server|Via):' <<<"$headers" || true)"

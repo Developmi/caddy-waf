@@ -10,9 +10,9 @@ Minimal, hardened Kustomize manifests for running `caddy-waf` on Kubernetes unde
 - `serviceaccount.yaml`: dedicated `caddy-waf` ServiceAccount with `automountServiceAccountToken: false`.
 - `deployment.yaml`: 2-replica `Deployment` pinned to `ghcr.io/developmi/caddy-waf:v3.9.0` by digest, `RollingUpdate` (`maxUnavailable: 0`, `maxSurge: 1`), `topologySpreadConstraints` across `kubernetes.io/hostname` (`ScheduleAnyway`), UID/GID/fsGroup `1337`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `capabilities: drop [ALL], add [NET_BIND_SERVICE]`, `RuntimeDefault` seccomp profile, memory-backed `/tmp` (`64Mi`), `emptyDir` for `/data` and `/config`, `preStop` sleep (`5s`) with `terminationGracePeriodSeconds: 30`, and `:2019/metrics` startup/liveness probes + `:80` `tcpSocket` readiness probe.
 - `service.yaml`: `LoadBalancer` Service exposing `80/TCP`, `443/TCP`, and `443/UDP` with `externalTrafficPolicy: Local`.
-- `service-metrics.yaml`: internal `ClusterIP` Service exposing `2019/TCP` for Prometheus/VictoriaMetrics scraping.
+- `service-metrics.yaml`: internal `ClusterIP` Service exposing `2020/TCP` (metrics only; the admin API stays on loopback) for Prometheus/VictoriaMetrics scraping.
 - `pdb.yaml`: `PodDisruptionBudget` with `minAvailable: 1` and `unhealthyPodEvictionPolicy: AlwaysAllow`.
-- `networkpolicy.yaml`: default-deny ingress/egress, ingress to `80/443`, ingress to `2019` only from pods labeled `app.kubernetes.io/component: monitoring`, DNS egress to `kube-system`, and backend egress to pods labeled `app.kubernetes.io/part-of: caddy-waf-backend`.
+- `networkpolicy.yaml`: default-deny ingress/egress, ingress to `80/443`, ingress to `2020` only from pods labeled `app.kubernetes.io/component: monitoring`, DNS egress to `kube-system`, and backend egress to pods labeled `app.kubernetes.io/part-of: caddy-waf-backend`.
 - `kustomization.yaml`: `configMapGenerator` referencing `../../../Caddyfile.example` (single source of truth; zero duplicate Caddyfile copies).
 
 ## How to Apply

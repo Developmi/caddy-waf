@@ -95,7 +95,7 @@ a container:
 
    ```bash
    sudo -u caddy-waf caddy validate --config /etc/caddy/Caddyfile
-   # Works without the ACME_EMAIL drop-in: {$ACME_EMAIL:} defaults to empty;
+   # Works without the ACME_EMAIL drop-in: "{$ACME_EMAIL}" is then empty;
    # ACME_EMAIL is applied via the drop-in in step 4.
    ```
 
@@ -133,7 +133,7 @@ a container:
 - [ ] Container/service is running and restarted on failure
       (`restart: unless-stopped`, `Restart=on-failure`)
 - [ ] Healthcheck passes: compose probes `curl -fs http://127.0.0.1:2019/metrics`
-      every 30s (docker-compose.yml:40-45)
+      every 30s (docker-compose.yml:48-53)
 - [ ] Admin API is bound to loopback and `/metrics` (`:2020`) stays on the internal
       network - neither port is published: `docker compose ps` shows only 80/443
       on the host

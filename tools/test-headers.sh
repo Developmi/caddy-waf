@@ -73,6 +73,35 @@ start "$TMP/ci"
 secure "ci guard" 403 "$BASE/.env"
 secure "ci guard under handle" 403 "$BASE/whoami/backup.sql"
 
+# Compose and the Kubernetes base run the template as it is: every example site
+# must start with ACME_EMAIL empty and keep its guard, and the probes and the
+# scraper must find /metrics on the ports the manifests declare.
+echo "=== Unmodified Caddyfile.example ==="
+sed '0,/^{/s//{\n    local_certs/' "$ROOT/Caddyfile.example" >"$TMP/asis"
+chmod 644 "$TMP/asis"
+docker rm -f "$NAME" >/dev/null 2>&1 || true
+docker run -d --name "$NAME" --network "$NAME" -e ACME_EMAIL= \
+    -v "$TMP/asis:/etc/caddy/Caddyfile:ro" "$TAG" >/dev/null
+sleep 5
+expect "starts with ACME_EMAIL empty" "true" "$(docker inspect -f '{{.State.Running}}' "$NAME")"
+K8S="$ROOT/deploy/kubernetes/base"
+port="$(sed -n '/name: metrics$/{n;s/.*containerPort: //p}' "$K8S/deployment.yaml")"
+expect "metrics port of the Kubernetes Service" "1" "$(grep -c "port: $port$" "$K8S/service-metrics.yaml" || true)"
+expect "metrics port of the NetworkPolicy" "1" "$(grep -c "port: $port$" "$K8S/networkpolicy.yaml" || true)"
+inside() { docker run --rm --network "$NAME" --entrypoint curl "$TAG" -s -o /dev/null --max-time 5 -w '%{http_code}' "$@" || true; }
+expect "probe and scrape on the declared metrics port" "200" "$(inside "http://$NAME:$port/metrics")"
+ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$NAME")"
+for site in example.com api.example.com assets.example.com app.example.com ws.example.com; do
+    expect "$site guard" "403" "$(inside -k --resolve "$site:443:$ip" "https://$site/.env")"
+done
+
+# The dashboard must count site traffic, not the scraper's.
+expect "scrape traffic has its own server name" "yes" \
+    "$(docker run --rm --network "$NAME" --entrypoint curl "$TAG" -s --max-time 5 "http://$NAME:$port/metrics" |
+        grep -c '^caddy_http_.*server="metrics"' >/dev/null && echo yes || echo no)"
+expect "dashboard panels tied to a generated server name" "0" \
+    "$(grep -cF 'server=\"srv' "$ROOT/grafana/dashboards/caddy-waf.json" || true)"
+
 for template in Caddyfile.example deploy/systemd/Caddyfile.systemd; do
     echo "=== $template ==="
     {
@@ -92,6 +121,11 @@ for template in Caddyfile.example deploy/systemd/Caddyfile.systemd; do
     import sensitive_paths
     log
 
+    # A status-specific handle_errors replaces the snippet's: documented pattern.
+    handle_errors 403 {
+        import security_header_fields
+        respond "custom" {err.status_code}
+    }
     handle /ws* {
         rewrite * /echo
         reverse_proxy whoami:80
@@ -134,10 +168,11 @@ SITE
     fi
 
     # WAF off so that only the Caddy guard can answer.
-    sed 's/SecRuleEngine On/SecRuleEngine Off/' "$TMP/direct" >"$TMP/guard"
+    sed -e 's/SecRuleEngine On/SecRuleEngine Off/' -e 's/events 20$/events 200/' "$TMP/direct" >"$TMP/guard"
     start "$TMP/guard"
     for path in /.env /app/.env /a/.git/config /app.conf /app.conf/ /dump.sql/ /site.bak%3f /app.conf%3b \
-        /dump.sql%23 /app.conf%5c /a/.env.local /a/.aws/credentials /.gitignore; do
+        /dump.sql%23 /app.conf%5c /a/.env.local /a/.aws/credentials /.gitignore \
+        /app/.git /a/.env~ /a/.env_backup /a/.env-prod; do
         expect "guard $path" "403" "$(code "$BASE$path")"
     done
     # Viewing repository files (Gitea and similar) must keep working.

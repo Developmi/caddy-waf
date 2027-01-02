@@ -12,7 +12,7 @@
 # Global configuration
 {
     # Email for Let's Encrypt certificates
-    email {$ACME_EMAIL:}
+    email "{$ACME_EMAIL}"
 
     # Security order - WAF must be first
     order coraza_waf first
@@ -108,7 +108,9 @@
 }
 
 # Errors (WAF block, rate limit 429, guard 403, upstream 502) leave the normal
-# route, so the headers are applied there too.
+# route, so the headers are applied there too. A `handle_errors` of yours with
+# status codes replaces this one: import security_header_fields in it.
+# Import at site level, not inside handle or route.
 (security_headers) {
     import security_header_fields
     handle_errors {
@@ -135,7 +137,7 @@
     # nested .gitignore or .github/ is left alone). Dumps and config files also with a trailing slash
     # or suffix (`/app.conf/`), which a backend may resolve to the same file.
     @sensitive_paths {
-        path_regexp (?i)^/\.(git|env|aws|docker)|/\.(git|aws|docker)/|/\.env($|[./?;])|\.(sql|htpasswd|bak|conf)($|[/?;#\\\s])
+        path_regexp (?i)^/\.(git|env|aws|docker)|/\.(git|aws|docker)($|/)|/\.env($|[./?;~_-])|\.(sql|htpasswd|bak|conf)($|[/?;#\\\s])
     }
     error @sensitive_paths "Forbidden" 403
 }

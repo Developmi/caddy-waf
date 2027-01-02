@@ -524,8 +524,8 @@ volumes:
 The image includes [`hslatman/caddy-crowdsec-bouncer`](https://github.com/hslatman/caddy-crowdsec-bouncer) (Apache 2.0), which refuses the addresses your CrowdSec Local API has banned. It does nothing until you configure it. It matches `client_ip`, so it also works behind Cloudflare, where a firewall bouncer cannot block web visitors.
 
 1. Create a key: `cscli bouncers add caddy-waf`.
-2. Give Caddy `CROWDSEC_LAPI_URL` and `CROWDSEC_API_KEY` (with Docker Compose, add them to the `caddy-waf` service `environment`).
-3. Uncomment the `crowdsec` block in the global options of `Caddyfile.example`, and the `trusted proxy` block if a proxy is in front.
+2. Set `CROWDSEC_LAPI_URL` and `CROWDSEC_API_KEY` (with Docker Compose, in `.env`). With the block enabled and either one empty, Caddy does not start.
+3. In your `Caddyfile` (your copy of `Caddyfile.example`, the file Compose mounts), uncomment the `crowdsec` block in the global options, and the `trusted proxy` block if a proxy is in front.
 4. Add `crowdsec` as a line in every site to protect.
 
 ```caddyfile
@@ -552,13 +552,15 @@ Behaviour to know before you rely on it:
 
 | Situation | What happens to traffic |
 | --- | --- |
-| CrowdSec unreachable when Caddy starts | Caddy starts and **allows everything** until the first pull succeeds (a warning is logged). Retries back off up to 2 minutes. `enable_hard_fails` refuses to start instead. |
+| CrowdSec unreachable when Caddy starts | Caddy starts and **allows everything** until the first pull succeeds (a warning is logged). Retries back off up to 2 minutes. |
 | CrowdSec stops while Caddy runs | The last list stays in force. New bans do not arrive, and **bans do not expire or get removed** until CrowdSec is back. |
 | A new or removed decision | Applies after the next pull (`ticker_interval`, 60s by default). |
 | Open websockets | A ban applies to new requests; established connections are not closed. |
 | Caddy reload or restart | The list is pulled again; requests are allowed until it arrives. |
 
 **Lifting a ban while CrowdSec is down.** `cscli decisions delete` needs CrowdSec running, and Caddy keeps its last list. Bring CrowdSec back if you can. Otherwise restart Caddy (`docker compose restart caddy-waf`): it starts with an empty list, so **every** ban is lifted until CrowdSec answers again.
+
+**Do not use `enable_hard_fails` to fail closed.** It does not only refuse to start: any later CrowdSec error terminates the running Caddy process, and every site goes down with it.
 
 - An IPv4-mapped address (`::ffff:203.0.113.7`) does not match an IPv4 ban. Only a trusted proxy can send that form.
 - With 15,000 banned addresses, memory grew by about 6 MiB and no latency difference was measurable.
@@ -588,11 +590,11 @@ example.com {
 }
 ```
 
-The same applies to any access guard of your own (for example an address allow list): use `error` for it. `handle_errors` then adds the security headers to the blocked response. If you add your own `handle_errors`, place it after `import security_headers`.
+The same applies to any access guard of your own (for example an address allow list): use `error` for it. `handle_errors` then adds the security headers to the blocked response. If you add your own `handle_errors`, place it after `import security_headers`. A block with status codes (`handle_errors 404 { ... }`) replaces the one from the snippet, so add `import security_header_fields` inside it. Import `security_headers` at site level, not inside `handle` or `route`.
 
 ## Client address behind a proxy
 
-Without `trusted_proxies`, `client_ip` is the address that connects to Caddy and forwarding headers are ignored. Behind Cloudflare that address is Cloudflare, so all visitors share one rate limit bucket and the WAF logs the proxy. Uncomment the `trusted proxy` block in `Caddyfile.example`:
+Without `trusted_proxies`, `client_ip` is the address that connects to Caddy and forwarding headers are ignored. Behind Cloudflare that address is Cloudflare, so all visitors share one rate limit bucket and the WAF logs the proxy. Uncomment the `trusted proxy` block in your `Caddyfile`:
 
 - `trusted_proxies static <ranges>`: only these peers may set the client address. Use your proxy's ranges, never a wider one.
 - `trusted_proxies_strict`: reads `X-Forwarded-For` from the right, so a value the visitor prepended is not believed.
